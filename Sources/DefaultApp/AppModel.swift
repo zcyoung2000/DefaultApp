@@ -6,12 +6,15 @@ final class AppModel {
     private(set) var fileTypes: [FileType] = []
     private(set) var schemes: [URLScheme] = []
     private(set) var schemeLoaded: Set<String> = []
+    private(set) var lastLoadError: Error?
 
     var onChange: (() -> Void)?
 
     private let duti = DutiClient()
     /// 已改动但尚未写入系统的类型 id（普通类型用 "ext:<name>"，scheme 用 "scheme:<name>"）。
     private var stagedIDs: Set<String> = []
+
+    var isDutiAvailable: Bool { duti.isAvailable }
 
     init() {
         // 先用空 handler 渲染骨架，duti 查询放到后台，避免主线程被 70 次子进程阻塞。
@@ -20,29 +23,55 @@ final class AppModel {
     }
 
     func reload() {
+        guard duti.isAvailable else {
+            onChange?()
+            return
+        }
+
         let client = duti
         let extensions = fileTypes.map(\.fileExtension)
         let schemeNames = schemes.map(\.name)
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             var handlers: [String: AppCandidate] = [:]
+            var failedExtensions = Set<String>()
+            var loadError: Error?
             for ext in extensions {
-                handlers[ext] = try? client.defaultHandler(forExtension: ext)
+                do {
+                    handlers[ext] = try client.defaultHandler(forExtension: ext)
+                } catch {
+                    loadError = loadError ?? error
+                    failedExtensions.insert(ext)
+                    handlers[ext] = nil
+                }
             }
             var schemeHandlers: [String: AppCandidate] = [:]
+            var failedSchemes = Set<String>()
             for name in schemeNames {
-                schemeHandlers[name] = try? client.defaultHandler(forScheme: name)
+                do {
+                    schemeHandlers[name] = try client.defaultHandler(forScheme: name)
+                } catch {
+                    loadError = loadError ?? error
+                    failedSchemes.insert(name)
+                    schemeHandlers[name] = nil
+                }
             }
 
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                self.lastLoadError = loadError
                 for index in self.fileTypes.indices {
                     self.fileTypes[index].handler = handlers[self.fileTypes[index].fileExtension] ?? nil
-                    self.fileTypes[index].isLoaded = true
+                    self.fileTypes[index].hasLoadError = failedExtensions.contains(self.fileTypes[index].fileExtension)
+                    self.fileTypes[index].isLoaded = !self.fileTypes[index].hasLoadError
                 }
                 for index in self.schemes.indices {
                     self.schemes[index].handler = schemeHandlers[self.schemes[index].name] ?? nil
-                    self.schemeLoaded.insert(self.schemes[index].name)
+                    if failedSchemes.contains(self.schemes[index].name) {
+                        self.schemeLoaded.remove(self.schemes[index].name)
+                    } else {
+                        self.schemeLoaded.insert(self.schemes[index].name)
+                    }
                 }
                 self.stagedIDs.removeAll()
                 self.onChange?()

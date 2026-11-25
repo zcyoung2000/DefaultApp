@@ -52,7 +52,15 @@ struct DutiClient {
 
     /// 查询某个 URL scheme 的默认处理器。
     func defaultHandler(forScheme scheme: String) throws -> AppCandidate? {
-        let bundleID = try run(["-d", scheme]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let output: String
+        do {
+            output = try run(["-d", scheme])
+        } catch let DutiError.failed(_, status, message)
+            where status == 1 && message.trimmingCharacters(in: .whitespacesAndNewlines) == "\(scheme): no default handler" {
+            // duti 对未注册的 URL scheme 返回 1；只把明确的查询结果视为未设置。
+            return nil
+        }
+        let bundleID = output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bundleID.isEmpty else { return nil }
         return candidate(forBundleID: bundleID)
     }

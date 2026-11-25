@@ -10,6 +10,7 @@ final class ContentSplitController: NSSplitViewController {
     private let sidebar: SidebarView
     private let content: ContentView
     private var suppressWidthSave = false
+    private var widthSaveWorkItem: DispatchWorkItem?
 
     init(sidebar: SidebarView, content: ContentView) {
         self.sidebar = sidebar
@@ -70,12 +71,22 @@ final class ContentSplitController: NSSplitViewController {
         guard width > 0 else { return }
         UserDefaults.standard.set(width, forKey: Self.sidebarWidthKey)
     }
+
+    private func scheduleSidebarWidthSave() {
+        guard !suppressWidthSave else { return }
+        widthSaveWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.saveSidebarWidth()
+        }
+        widthSaveWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: workItem)
+    }
 }
 
 // MARK: - 记住侧栏宽度
 
 extension ContentSplitController {
     override func splitViewDidResizeSubviews(_ notification: Notification) {
-        saveSidebarWidth()
+        scheduleSidebarWidthSave()
     }
 }

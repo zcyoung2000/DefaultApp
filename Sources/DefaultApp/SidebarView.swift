@@ -42,6 +42,10 @@ final class SidebarView: NSView {
             buttons[category] = row
             stack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            let count = category == .all
+                ? AppCatalog.entries.count
+                : AppCatalog.entries.filter { $0.category == category }.count
+            row.setBadge("\(count)")
         }
 
         let schemeTitle = makeLabel("链接", size: 11, weight: .semibold, color: .secondaryLabelColor)
@@ -54,6 +58,7 @@ final class SidebarView: NSView {
         schemeRow.action = #selector(schemeClicked(_:))
         stack.addArrangedSubview(schemeRow)
         schemeRow.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        schemeRow.setBadge("\(AppCatalog.schemes.count)")
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 34),
@@ -123,6 +128,7 @@ private final class SidebarRow: NSControl {
 
     private func setup(symbol: String, title: String) {
         translatesAutoresizingMaskIntoConstraints = false
+        focusRingType = .default
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(title)
@@ -174,6 +180,7 @@ private final class SidebarRow: NSControl {
     }
 
     private func updateAppearance() {
+        setAccessibilityValue(isSelected ? "已选中" : "未选中")
         if isSelected {
             // 新系统侧栏的选中态：强调色胶囊，而不是整行铺满。
             layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.16).cgColor
@@ -186,6 +193,21 @@ private final class SidebarRow: NSControl {
             label.textColor = .labelColor
             badge.textColor = .tertiaryLabelColor
         }
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 36 || event.keyCode == 49 {
+            sendAction(action, to: target)
+        } else {
+            super.keyDown(with: event)
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateAppearance()
     }
 
     override func updateTrackingAreas() {

@@ -12,6 +12,7 @@ struct FileType: Identifiable, Hashable {
     var handler: AppCandidate?
     /// duti 是否已查询过。未查询时不显示「未设置」的橙色标记。
     var isLoaded = false
+    var hasLoadError = false
 
     enum Category: String, CaseIterable, Identifiable {
         case all = "全部类型"

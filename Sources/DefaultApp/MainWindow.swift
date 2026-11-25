@@ -7,7 +7,7 @@ final class MainWindowController: NSWindowController {
 
     init() {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 960, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 1040, height: 680),
             // .titled 保留红绿灯；.fullSizeContentView 让侧栏玻璃铺到窗口顶端。
             // 不设 isOpaque=false / backgroundColor=.clear —— 那会废掉系统侧栏材质。
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -20,8 +20,8 @@ final class MainWindowController: NSWindowController {
         window.toolbar = nil
         window.titlebarSeparatorStyle = .none
         window.isMovableByWindowBackground = false
-        window.minSize = NSSize(width: 760, height: 480)
-        window.setContentSize(NSSize(width: 1000, height: 620))
+        window.minSize = NSSize(width: 820, height: 520)
+        window.setContentSize(NSSize(width: 1040, height: 680))
 
         super.init(window: window)
 
@@ -50,8 +50,11 @@ final class MainWindowController: NSWindowController {
         // 明确落在主屏（screens.first，不是鼠标所在的 NSScreen.main）中央，
         // 避免 center() 把窗口丢到副屏。
         if let screen = NSScreen.screens.first {
-            let size = NSSize(width: 1000, height: 620)
             let visible = screen.visibleFrame
+            let size = NSSize(
+                width: min(1040, visible.width),
+                height: min(680, visible.height)
+            )
             let origin = NSPoint(
                 x: visible.midX - size.width / 2,
                 y: visible.midY - size.height / 2
@@ -74,7 +77,7 @@ final class MainWindowController: NSWindowController {
         let root = controller.view
         root.translatesAutoresizingMaskIntoConstraints = true
         root.autoresizingMask = [.width, .height]
-        root.frame = NSRect(x: 0, y: 0, width: 1000, height: 620)
+        root.frame = NSRect(x: 0, y: 0, width: 1040, height: 680)
         window.contentView = root
     }
 }

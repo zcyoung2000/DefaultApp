@@ -13,6 +13,8 @@ final class TypeRow: NSTableCellView {
     private let typeLabel = NSTextField(labelWithString: "")
     private let appStack = NSStackView()
     private let separator = NSBox()
+    private var hoverTrackingArea: NSTrackingArea?
+    private var isHovered = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -42,6 +44,7 @@ final class TypeRow: NSTableCellView {
         typeLabel.font = NSFont.systemFont(ofSize: 12.5)
         typeLabel.textColor = .secondaryLabelColor
         typeLabel.lineBreakMode = .byTruncatingTail
+        typeLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         typeLabel.translatesAutoresizingMaskIntoConstraints = false
 
         appStack.translatesAutoresizingMaskIntoConstraints = false
@@ -72,10 +75,10 @@ final class TypeRow: NSTableCellView {
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             extLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 10),
-            extLabel.widthAnchor.constraint(equalToConstant: 96),
+            extLabel.widthAnchor.constraint(equalToConstant: 82),
             extLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
 
-            typeLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 190),
+            typeLabel.leadingAnchor.constraint(equalTo: extLabel.trailingAnchor, constant: 12),
             typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             appStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
@@ -114,7 +117,10 @@ final class TypeRow: NSTableCellView {
         updateBackground()
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("\(type.fileExtension)，当前默认应用 \(type.handler?.name ?? "未设置")")
+        let handlerDescription = type.handler?.name ?? (type.hasLoadError ? "读取失败" : "未设置")
+        setAccessibilityLabel("\(type.fileExtension)，当前默认应用 \(handlerDescription)\(staged ? "，更改尚未应用" : "")")
+        setAccessibilityHelp("点按以选择其他默认应用")
+        setAccessibilityHelp("点按以选择其他默认应用")
     }
 
     private func rebuildHandlerViews() {
@@ -139,6 +145,12 @@ final class TypeRow: NSTableCellView {
             icon.image = handler.icon()
             name.stringValue = handler.name
             name.textColor = .labelColor
+        } else if fileType?.hasLoadError == true {
+            icon.image = NSImage(systemSymbolName: "exclamationmark.circle", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+            icon.contentTintColor = .systemOrange
+            name.stringValue = "读取失败"
+            name.textColor = .systemOrange
         } else if fileType?.isLoaded == true {
             icon.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
@@ -148,7 +160,7 @@ final class TypeRow: NSTableCellView {
         } else {
             // duti 还没返回，先显示中性占位，避免首帧整列橙色。
             icon.image = nil
-            name.stringValue = ""
+            name.stringValue = "读取中…"
             name.textColor = .tertiaryLabelColor
         }
 
@@ -169,10 +181,43 @@ final class TypeRow: NSTableCellView {
         } else if fileType?.isLoaded == true, fileType?.handler == nil {
             // 只有 duti 查询完成且确实没有默认应用时才标橙，
             // 避免首帧把所有行都刷成橙色。
-            layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.08).cgColor
+            layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(isHovered ? 0.14 : 0.08).cgColor
         } else {
-            layer?.backgroundColor = NSColor.clear.cgColor
+            layer?.backgroundColor = isHovered
+                ? NSColor.quaternaryLabelColor.withAlphaComponent(0.16).cgColor
+                : NSColor.clear.cgColor
         }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateBackground()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverTrackingArea {
+            removeTrackingArea(hoverTrackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited],
+            owner: self
+        )
+        addTrackingArea(area)
+        hoverTrackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        isHovered = true
+        updateBackground()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        isHovered = false
+        updateBackground()
     }
 
     /// 不覆盖 hitTest / mouseDown：点击必须落到 NSTableView 上，
