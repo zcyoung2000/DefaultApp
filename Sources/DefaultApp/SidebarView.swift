@@ -31,7 +31,7 @@ final class SidebarView: NSView {
         stack.spacing = 2
         addSubview(stack)
 
-        let title = makeLabel("分类", size: 11, weight: .semibold, color: .secondaryLabelColor)
+        let title = makeLabel("分类", size: 12, weight: .semibold, color: .secondaryLabelColor)
         stack.addArrangedSubview(title)
         stack.setCustomSpacing(8, after: title)
 
@@ -48,7 +48,7 @@ final class SidebarView: NSView {
             row.setBadge("\(count)")
         }
 
-        let schemeTitle = makeLabel("链接", size: 11, weight: .semibold, color: .secondaryLabelColor)
+        let schemeTitle = makeLabel("链接", size: 12, weight: .semibold, color: .secondaryLabelColor)
         stack.addArrangedSubview(schemeTitle)
         stack.setCustomSpacing(14, after: buttons[.archive] ?? schemeTitle)
 
@@ -141,18 +141,18 @@ private final class SidebarRow: NSControl {
         iconView.image = NSImage(
             systemSymbolName: symbol,
             accessibilityDescription: nil
-        )?.withSymbolConfiguration(.init(pointSize: 13, weight: .regular))
+        )?.withSymbolConfiguration(.init(pointSize: 16, weight: .regular))
         iconView.contentTintColor = .secondaryLabelColor
         iconView.imageScaling = .scaleProportionallyDown
 
         label.stringValue = title
-        label.font = NSFont.systemFont(ofSize: 13)
+        label.font = NSFont.systemFont(ofSize: 15)
         label.textColor = .labelColor
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
 
         badge.stringValue = ""
-        badge.font = NSFont.systemFont(ofSize: 11)
+        badge.font = NSFont.systemFont(ofSize: 12)
         badge.textColor = .tertiaryLabelColor
         badge.alignment = .right
         badge.translatesAutoresizingMaskIntoConstraints = false
@@ -162,9 +162,9 @@ private final class SidebarRow: NSControl {
         addSubview(badge)
 
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 30),
+            heightAnchor.constraint(equalToConstant: 34),
             iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 9),
-            iconView.widthAnchor.constraint(equalToConstant: 16),
+            iconView.widthAnchor.constraint(equalToConstant: 20),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             label.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 7),

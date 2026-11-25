@@ -19,8 +19,8 @@ final class AppPickerPopover: NSPopover {
         contentSize = NSSize(width: 340, height: 420)
     }
 
-    func loadCandidates(_ candidates: [AppCandidate]) {
-        model.loadCandidates(candidates)
+    func loadCandidates(_ candidates: [AppCandidate], recommendedIDs: Set<String>) {
+        model.loadCandidates(candidates, recommendedIDs: recommendedIDs)
     }
 
     required init?(coder: NSCoder) {

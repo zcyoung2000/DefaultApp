@@ -5,6 +5,9 @@ final class AppPickerModel: ObservableObject {
     @Published var query = "" {
         didSet { filterCandidates() }
     }
+    @Published var showsAllApps = false {
+        didSet { filterCandidates() }
+    }
     @Published private(set) var candidates: [AppCandidate] = []
     @Published private(set) var isLoading = true
     @Published var selection: String?
@@ -13,15 +16,17 @@ final class AppPickerModel: ObservableObject {
     var onCancel: (() -> Void)?
 
     private var allCandidates: [AppCandidate] = []
+    private var recommendedIDs: Set<String> = []
     private var isCompleted = false
 
     init(currentID: String?) {
         self.currentID = currentID
     }
 
-    func loadCandidates(_ candidates: [AppCandidate]) {
+    func loadCandidates(_ candidates: [AppCandidate], recommendedIDs: Set<String>) {
         guard !isCompleted else { return }
         allCandidates = candidates
+        self.recommendedIDs = Set(recommendedIDs.map { $0.lowercased() })
         isLoading = false
         filterCandidates()
     }
@@ -29,10 +34,15 @@ final class AppPickerModel: ObservableObject {
     private func filterCandidates() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         candidates = allCandidates.filter {
-            text.isEmpty || $0.name.localizedCaseInsensitiveContains(text)
+            let isRecommended = recommendedIDs.contains($0.id.lowercased())
+                || $0.id.lowercased() == currentID?.lowercased()
+            let matchesQuery = text.isEmpty || $0.name.localizedCaseInsensitiveContains(text)
                 || $0.id.localizedCaseInsensitiveContains(text)
+            return (showsAllApps || isRecommended) && matchesQuery
         }
-        selection = candidates.first(where: { $0.id == currentID })?.id ?? candidates.first?.id
+        if !candidates.contains(where: { $0.id == selection }) {
+            selection = candidates.first(where: { $0.id == currentID })?.id ?? candidates.first?.id
+        }
     }
 
     func choose(_ candidate: AppCandidate) {
@@ -76,15 +86,40 @@ struct AppPickerView: View {
             if model.isLoading {
                 placeholder("正在读取已安装的应用…", loading: true)
             } else if model.candidates.isEmpty {
-                placeholder(model.query.isEmpty ? "未找到已安装的应用" : "没有匹配的应用")
+                placeholder(emptyMessage)
             } else {
                 candidateList
             }
+
+            Divider()
+                .padding(.horizontal, 16)
+            HStack {
+                Text(model.showsAllApps ? "全部应用" : "推荐应用（含当前应用）")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(model.showsAllApps ? "仅显示推荐应用" : "显示全部应用") {
+                    model.showsAllApps.toggle()
+                }
+                .buttonStyle(.link)
+                .disabled(model.isLoading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
         .font(.system(size: 13))
         .frame(width: 340, height: 420)
         .onAppear { focusedField = .search }
         .onExitCommand { model.cancel() }
+    }
+
+    private var emptyMessage: String {
+        if model.showsAllApps {
+            return model.query.isEmpty ? "未找到已安装的应用" : "没有匹配的应用"
+        }
+        return model.query.isEmpty
+            ? "未找到推荐应用\n可点击下方显示全部应用"
+            : "没有匹配的推荐应用\n可点击下方显示全部应用"
     }
 
     private var searchField: some View {
@@ -157,7 +192,7 @@ struct AppPickerView: View {
     private func placeholder(_ message: String, loading: Bool = false) -> some View {
         VStack(spacing: 10) {
             if loading { ProgressView().controlSize(.small) }
-            Text(message).foregroundStyle(.secondary)
+            Text(message).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

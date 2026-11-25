@@ -462,9 +462,9 @@ extension ContentView: NSTableViewDataSource, NSTableViewDelegate {
             height: 24
         ), of: sourceView, preferredEdge: .minY)
         DispatchQueue.global(qos: .userInitiated).async { [weak picker] in
-            let candidates = AppRegistry.installedApps()
+            let candidates = AppRegistry.candidates(for: type, isScheme: isScheme)
             DispatchQueue.main.async {
-                picker?.loadCandidates(candidates)
+                picker?.loadCandidates(candidates.apps, recommendedIDs: candidates.recommendedIDs)
             }
         }
     }
