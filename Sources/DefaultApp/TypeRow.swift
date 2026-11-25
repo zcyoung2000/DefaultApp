@@ -14,7 +14,13 @@ final class TypeRow: NSTableCellView {
     private let appStack = NSStackView()
     private let separator = NSBox()
     private var hoverTrackingArea: NSTrackingArea?
-    private var isHovered = false
+
+    // 行会在滚动和过滤时复用，不能缓存可能收不到 mouseExited 的悬停状态。
+    private var isHovered: Bool {
+        guard let window, window.isKeyWindow else { return false }
+        let location = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        return NSMouseInRect(location, bounds.intersection(visibleRect), isFlipped)
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -33,6 +39,8 @@ final class TypeRow: NSTableCellView {
     private func build() {
         identifier = NSUserInterfaceItemIdentifier("TypeRow")
         wantsLayer = true
+        // 新版 AppKit 默认不裁剪；inVisibleRect 的追踪范围必须限于本行。
+        clipsToBounds = true
 
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.imageScaling = .scaleProportionallyUpOrDown
@@ -194,29 +202,38 @@ final class TypeRow: NSTableCellView {
         updateBackground()
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateBackground()
+    }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let hoverTrackingArea {
             removeTrackingArea(hoverTrackingArea)
         }
+        var options: NSTrackingArea.Options = [.activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited]
+        if isHovered {
+            // 重建时鼠标可能已经在行内，让原生追踪继续配对发送 mouseExited。
+            options.insert(.assumeInside)
+        }
         let area = NSTrackingArea(
             rect: .zero,
-            options: [.activeInKeyWindow, .inVisibleRect, .mouseEnteredAndExited],
+            options: options,
             owner: self
         )
         addTrackingArea(area)
         hoverTrackingArea = area
+        updateBackground()
     }
 
     override func mouseEntered(with event: NSEvent) {
         super.mouseEntered(with: event)
-        isHovered = true
         updateBackground()
     }
 
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
-        isHovered = false
         updateBackground()
     }
 
