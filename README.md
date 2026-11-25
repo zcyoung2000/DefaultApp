@@ -1,6 +1,6 @@
 # DefaultApp
 
-原生 macOS 默认应用管理器，基于 [`duti`](https://github.com/moretension/duti) 构建，纯 AppKit。
+原生 macOS 默认应用管理器，基于 [`duti`](https://github.com/moretension/duti) 构建，使用 AppKit 和 SwiftUI。
 
 用图形界面查看和修改文件扩展名、URL Scheme 的默认打开应用，告别来回敲 `duti -s`。
 
@@ -10,7 +10,7 @@ macOS 自带的「更改全部」按钮只能改当前文件，想批量查看�
 
 这个项目就是为了补上这一块：
 
-- **纯 AppKit，无 SwiftUI** — 直接使用 `NSSplitViewController` + 系统玻璃材质
+- **AppKit + SwiftUI** — 窗口使用原生 `NSSplitViewController`，应用选择器由 SwiftUI 绘制
 - **跟随 macOS 26 Liquid Glass** — 侧栏是真正的系统材质，不是自绘的假毛玻璃
 - **零依赖运行** — 只需要系统里装有 `duti`
 
@@ -45,6 +45,12 @@ open "build/Default App.app"
 构建脚本会自动完成编译、生成图标、签名。
 
 ## 实现说明
+
+### 应用选择器
+
+系统 `NSPopover` 内嵌 SwiftUI `List`，保留搜索、键盘导航和当前应用勾选。
+图标按需在后台读取并解码为 48 像素缩略图，通过有容量上限的内存缓存复用，
+避免滚动时在主线程读取文件图标或重复解码。
 
 ### 侧栏玻璃
 
