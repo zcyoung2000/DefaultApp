@@ -59,6 +59,7 @@ final class TypeRow: NSTableCellView {
         appStack.orientation = .horizontal
         appStack.spacing = 7
         appStack.alignment = .centerY
+        appStack.distribution = .fill
 
         separator.boxType = .separator
         separator.translatesAutoresizingMaskIntoConstraints = false
@@ -90,7 +91,7 @@ final class TypeRow: NSTableCellView {
             typeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
 
             appStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            appStack.widthAnchor.constraint(greaterThanOrEqualToConstant: 150),
+            appStack.widthAnchor.constraint(equalToConstant: 184),
             appStack.leadingAnchor.constraint(greaterThanOrEqualTo: typeLabel.trailingAnchor, constant: 8),
             appStack.centerYAnchor.constraint(equalTo: centerYAnchor),
 
@@ -141,6 +142,8 @@ final class TypeRow: NSTableCellView {
         let name = NSTextField(labelWithString: "")
         name.font = NSFont.systemFont(ofSize: 13)
         name.lineBreakMode = .byTruncatingTail
+        name.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         name.translatesAutoresizingMaskIntoConstraints = false
 
         let arrow = NSImageView()
