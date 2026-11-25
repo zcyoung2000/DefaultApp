@@ -31,8 +31,9 @@ final class ContentSplitController: NSSplitViewController {
         sidebarItem.canCollapse = false
         sidebarItem.minimumThickness = 180
         sidebarItem.maximumThickness = 400
-        // 侧栏优先保持自己的宽度，窗口缩放时由内容区吸收变化。
-        sidebarItem.holdingPriority = .defaultHigh
+        // 高于内容区的 250、低于分隔条拖动的 490：窗口缩放时保持
+        // 侧栏宽度，同时允许用户拖动分隔条调整它。
+        sidebarItem.holdingPriority = NSLayoutConstraint.Priority(260)
         sidebarItem.allowsFullHeightLayout = true
         addSplitViewItem(sidebarItem)
 
@@ -59,7 +60,8 @@ final class ContentSplitController: NSSplitViewController {
 
     private func restoreSidebarWidth() {
         let saved = UserDefaults.standard.object(forKey: Self.sidebarWidthKey) as? CGFloat
-        let width = saved.map { min(max($0, 180), 400) } ?? 220
+        // 旧版本可能误存内容区宽度；无效值回退到默认侧栏宽度。
+        let width = saved.flatMap { (180...400).contains($0) ? $0 : nil } ?? 220
         suppressWidthSave = true
         splitView.setPosition(width, ofDividerAt: 0)
         suppressWidthSave = false
@@ -67,7 +69,9 @@ final class ContentSplitController: NSSplitViewController {
 
     private func saveSidebarWidth() {
         guard !suppressWidthSave else { return }
-        let width = splitView.subviews.first?.frame.width ?? 0
+        // 读取逻辑分栏的实际宽度；macOS 26 的 subviews 还包含重排后的
+        // 玻璃容器等内部视图，不能用其绘制顺序定位侧栏。
+        let width = splitView.arrangedSubviews.first?.frame.width ?? 0
         guard width > 0 else { return }
         UserDefaults.standard.set(width, forKey: Self.sidebarWidthKey)
     }
@@ -87,6 +91,7 @@ final class ContentSplitController: NSSplitViewController {
 
 extension ContentSplitController {
     override func splitViewDidResizeSubviews(_ notification: Notification) {
+        super.splitViewDidResizeSubviews(notification)
         scheduleSidebarWidthSave()
     }
 }

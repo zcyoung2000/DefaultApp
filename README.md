@@ -66,7 +66,8 @@ addSplitViewItem(item)
 
 ```swift
 override func splitViewDidResizeSubviews(_ notification: Notification) {
-    let width = splitView.subviews.first?.frame.width ?? 0
+    super.splitViewDidResizeSubviews(notification)
+    let width = splitView.arrangedSubviews.first?.frame.width ?? 0
     guard width > 0 else { return }
     UserDefaults.standard.set(width, forKey: "sidebarWidth")
 }
