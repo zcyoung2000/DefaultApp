@@ -26,10 +26,10 @@ final class MainWindowController: NSWindowController {
         super.init(window: window)
 
         let split = ContentSplitController(sidebar: sidebar, content: content)
-        // 注意：不能用 window.contentViewController —— 它会在每次布局时用
-        // 约束的 fittingSize 反推窗口尺寸，把窗口压到 400+420=820。
-        // 改用 contentView + childViewController 的组合，尺寸完全由窗口决定。
-        addChildController(split, to: window)
+        // 使用原生控制器层级，让 NSSplitViewController 管理布局和分隔条。
+        // 挂载后再设置初始尺寸，避免初始 fittingSize 改变窗口大小。
+        window.contentViewController = split
+        window.setContentSize(NSSize(width: 1040, height: 680))
 
         sidebar.selectionChanged = { [weak content] category in
             content?.select(category: category)
@@ -71,13 +71,4 @@ final class MainWindowController: NSWindowController {
         }
     }
 
-    private func addChildController(_ controller: NSViewController, to window: NSWindow) {
-        // 关键：把根视图的 translatesAutoresizingMaskIntoConstraints 打开，
-        // 让它用 frame/autoresizing 跟随窗口，而不是用约束反向决定窗口尺寸。
-        let root = controller.view
-        root.translatesAutoresizingMaskIntoConstraints = true
-        root.autoresizingMask = [.width, .height]
-        root.frame = NSRect(x: 0, y: 0, width: 1040, height: 680)
-        window.contentView = root
-    }
 }

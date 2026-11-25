@@ -64,13 +64,11 @@ addSplitViewItem(item)
 
 ### 侧栏宽度记忆
 
+窗口通过 `contentViewController` 承载原生 `NSSplitViewController`，分栏位置由
+AppKit 自动保存和恢复，不手动调用 `setPosition` 或覆盖分栏布局回调：
+
 ```swift
-override func splitViewDidResizeSubviews(_ notification: Notification) {
-    super.splitViewDidResizeSubviews(notification)
-    let width = splitView.arrangedSubviews.first?.frame.width ?? 0
-    guard width > 0 else { return }
-    UserDefaults.standard.set(width, forKey: "sidebarWidth")
-}
+splitView.autosaveName = "MainWindowSplitView"
 ```
 
 ### 点击链路
