@@ -4,6 +4,7 @@ final class MainWindowController: NSWindowController {
     private let model = AppModel()
     private let sidebar = SidebarView()
     private let content = ContentView()
+    private var originalTrafficLightOrigins: [NSPoint]?
 
     init() {
         let window = NSWindow(
@@ -65,9 +66,30 @@ final class MainWindowController: NSWindowController {
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKey()
+        if let window {
+            positionTrafficLights(in: window)
+        }
         // 玻璃材质和列表图标都依赖窗口上屏，等一帧后再渲染。
         DispatchQueue.main.async { [weak self] in
             self?.content.renderIfNeeded()
+        }
+    }
+
+    private func positionTrafficLights(in window: NSWindow) {
+        let types: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        let buttons = types.compactMap { window.standardWindowButton($0) }
+        guard buttons.count == types.count else { return }
+
+        let origins = originalTrafficLightOrigins ?? buttons.map(\.frame.origin)
+        originalTrafficLightOrigins = origins
+
+        // 按参考窗口增加左、上留白，并略微拉开按钮间距。
+        for (index, button) in buttons.enumerated() {
+            let origin = origins[index]
+            button.setFrameOrigin(NSPoint(
+                x: origin.x + 12 + CGFloat(index) * 2.5,
+                y: origin.y - 12
+            ))
         }
     }
 
