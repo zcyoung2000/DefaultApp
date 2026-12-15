@@ -79,7 +79,7 @@ struct FileTypeTableView: View {
     private func row(_ type: FileType, _ columns: Columns) -> some View {
         let staged = viewModel.appModel.isStaged(type)
         let handler = type.handler?.name ?? (type.hasLoadError ? "读取失败" : "未设置")
-        let choose = { viewModel.pickerRequest = type }
+        let choose = { if !viewModel.isLoading { viewModel.pickerRequest = type } }
         let name = HStack(spacing: 10) {
             FileTypeIcon(type: type)
             Text(type.label).font(.body.weight(.semibold).monospaced()).foregroundStyle(.primary).lineLimit(1)

@@ -8,31 +8,25 @@ import Foundation
     var schemes: [FileType] { Array(rows.suffix(AppCatalog.schemes.count)) }
     private(set) var lastLoadError: Error?
     private(set) var isLoading = false
+    private(set) var isApplying = false
     var onChange: (() -> Void)?
-    private var duti: DutiClient
+    private let systemDefaults: SystemDefaultClient
     private var staged = Set<String>()
     private var originalIDs: [String: String] = [:]
     private var generation = 0
-    var isDutiAvailable: Bool { duti.isAvailable }
     var pendingChangeCount: Int { staged.count }
     func isStaged(_ type: FileType) -> Bool { staged.contains(type.id) }
     func isSchemeStaged(_ name: String) -> Bool { staged.contains("scheme:" + name) }
-    init(duti: DutiClient = DutiClient(binaryURL: nil)) { self.duti = duti }
-
-    func useDuti(at binary: URL?, useSystemSchemes: Bool) {
-        duti = DutiClient(binaryURL: binary, useSystemLookup: true, useSystemSchemes: useSystemSchemes)
-        lastLoadError = nil
-        reload()
-    }
+    init(systemDefaults: SystemDefaultClient = SystemDefaultClient()) { self.systemDefaults = systemDefaults }
 
     func reload() {
+        guard !isApplying else { return }
         generation &+= 1
-        isLoading = isDutiAvailable
+        isLoading = true
         onChange?()
-        guard isLoading else { return }
-        Task { [generation, duti, rows] in
+        Task { [generation, systemDefaults, rows] in
             let results = await Task.detached(priority: .userInitiated) {
-                duti.readAll(rows)
+                systemDefaults.readAll(rows)
             }.value
             guard generation == self.generation else { return }
             lastLoadError = nil
@@ -41,7 +35,7 @@ import Foundation
                 do {
                     let handler = try result.get()
                     originalIDs[id] = handler?.id
-                    if let handler, handler.id == self.rows[index].handler?.id { staged.remove(id) }
+                    if let handler, handler.matchesID(self.rows[index].handler?.id) { staged.remove(id) }
                     if !staged.contains(id) { self.rows[index].handler = handler }
                     self.rows[index].isLoaded = true
                     self.rows[index].hasLoadError = false
@@ -61,22 +55,29 @@ import Foundation
     func stageScheme(handler: AppCandidate, scheme: String) { stage(handler, id: "scheme:" + scheme) }
     func stage(handler: AppCandidate, for type: FileType) { stage(handler, id: type.id) }
     private func stage(_ handler: AppCandidate, id: String) {
-        guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
-        let pending = originalIDs[id] != handler.id
-        let changed = pending != staged.contains(id) || rows[index].handler?.id != handler.id
+        guard !isApplying, let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        let pending = !handler.matchesID(originalIDs[id])
+        let changed = pending != staged.contains(id) || !handler.matchesID(rows[index].handler?.id)
         if pending && !changed { return }
         if pending { staged.insert(id) } else { staged.remove(id) }
         rows[index].handler = handler
         if changed { onChange?() }
     }
 
-    func applyAll() -> Result<Void, Error> {
-        guard !isLoading else { return .failure(DutiError.loadInProgress) }
-        defer { onChange?() }
-        return Result {
+    func applyAll() async -> Result<Void, Error> {
+        guard !isLoading, !isApplying else { return .failure(SystemDefaultError.loadInProgress) }
+        isApplying = true
+        onChange?()
+        defer {
+            isApplying = false
+            onChange?()
+        }
+        do {
             for row in rows where isStaged(row) {
                 guard let handler = row.handler else { continue }
-                let actual = try duti.apply(handler, to: row)
+                let actual = try await Task.detached(priority: .userInitiated) { [systemDefaults] in
+                    try await systemDefaults.apply(handler, to: row)
+                }.value
                 staged.remove(row.id)
                 if row.isScheme {
                     originalIDs[row.id] = handler.id
@@ -88,13 +89,15 @@ import Foundation
                     if !staged.contains(id) { rows[index].handler = actual }
                 }
             }
-        }
+            return .success(())
+        } catch { return .failure(error) }
     }
 
     func discardStagedChanges() {
+        guard !isApplying else { return }
         for index in rows.indices where isStaged(rows[index]) {
             do {
-                let handler = try duti.read(rows[index])
+                let handler = try systemDefaults.read(rows[index])
                 rows[index].handler = handler
                 originalIDs[rows[index].id] = handler?.id
             } catch { rows[index].handler = nil }

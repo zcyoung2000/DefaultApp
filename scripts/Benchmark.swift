@@ -29,7 +29,7 @@ import Foundation
                 if iteration == 0 { view.start() } else { view.refresh() }
             }
             loads.append(milliseconds(start))
-            precondition(view.isDutiAvailable && model.lastLoadError == nil && model.rows.allSatisfy(\.isLoaded))
+            precondition(model.lastLoadError == nil && model.rows.allSatisfy(\.isLoaded))
         }
         report("refresh", loads)
         let rows = model.rows

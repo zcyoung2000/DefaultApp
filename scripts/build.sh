@@ -5,19 +5,11 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/build/Default App.app"
 bin="$app/Contents/MacOS/DefaultApp"
 
-duti="${DUTI_BINARY:-$(command -v duti || true)}"
-if [[ ! -x "$duti" ]]; then
-  echo '打包离线安装组件需要 duti，请先运行 brew install duti 或指定 DUTI_BINARY。' >&2
-  exit 1
-fi
-duti="$(/usr/bin/readlink -f "$duti")"
-"$duti" -V >/dev/null
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 swift build -c release --package-path "$root" >/dev/null
 cp "$root/.build/release/DefaultApp" "$bin"
-install -m 755 "$duti" "$app/Contents/Helpers/duti"
-codesign --force --sign - "$app/Contents/Helpers/duti"
+rm -f "$app/Contents/Helpers/duti"
 
 # --- Info.plist ---
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -53,11 +45,6 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-if [[ "$duti" == */Cellar/duti/*/bin/duti ]]; then
-  version="$(basename "$(dirname "$(dirname "$duti")")")"
-  plutil -insert DutiVersion -string "$version" "$app/Contents/Info.plist"
-fi
-
 # --- 图标：PNG -> iconset -> icns ---
 iconset="$root/build/AppIcon.iconset"
 rm -rf "$iconset"
@@ -81,6 +68,4 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-"$app/Contents/Helpers/duti" -V >/dev/null
-
 echo "Built: $app"

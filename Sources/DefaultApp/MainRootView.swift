@@ -14,8 +14,7 @@ struct MainRootView: View {
         } message: { Text(viewModel.errorMessage ?? "") }
         .onAppear(perform: viewModel.start)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if !viewModel.isDutiAvailable { viewModel.refresh() }
-            else { Task.detached { AppRegistry.invalidate() } }
+            Task.detached { AppRegistry.invalidate() }
         }
     }
 }

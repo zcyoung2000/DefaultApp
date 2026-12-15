@@ -1,54 +1,53 @@
 # DefaultApp
 
-原生 macOS 默认应用管理器，基于 [`duti`](https://github.com/moretension/duti) 构建，使用 AppKit 和 SwiftUI。
-
-用图形界面查看和修改文件扩展名、URL Scheme 的默认打开应用，告别来回敲 `duti -s`。
+原生 macOS 默认应用管理器。用图形界面查看和修改文件扩展名与 URL Scheme 的默认打开应用，无需安装 `duti` 或 Homebrew。
 
 ## 为什么做这个
 
-macOS 自带的「更改全部」按钮只能改当前文件，想批量查看和修改默认应用一直很麻烦。`duti` 命令行很好用，但没有一个跟得上系统设计的 GUI。
+macOS 自带的「更改全部」按钮只能改当前文件，想批量查看和修改默认应用一直很麻烦。系统 API 能管理默认打开方式，但缺少批量浏览和管理的 GUI。
 
 这个项目就是为了补上这一块：
 
 - **AppKit + SwiftUI** — 主窗口使用 `NavigationSplitView`，应用选择器使用 SwiftUI sheet
-- **跟随 macOS 26 Liquid Glass** — 侧栏是真正的系统材质，不是自绘的假毛玻璃
-- **离线安装 duti** — 首次打开时检测本机状态，缺少组件时可一键安装
+- **原生 macOS 界面** — 使用系统侧栏样式、工具栏和搜索框
+- **零外部依赖** — 使用 macOS 原生 API 读取、推荐并设置默认应用
 
 ## 功能
 
 - 按「文档 / 图片 / 音视频 / 开发文件 / 压缩包」分类浏览 64 种常见扩展名
 - 管理 URL Scheme（`http` `https` `mailto` `ssh` `ftp` `sftp` `magnet`）的默认处理器
-- 搜索框实时过滤扩展名和类型描述
+- 搜索框实时匹配扩展名、类型名称和应用名称
 - 点击默认应用控件打开应用选择器，支持搜索和键盘操作
 - 默认推荐系统注册为支持该类型的应用，可点击「显示全部应用」手动选择其他应用
-- 暂存改动，确认后一键「应用更改」，也可随时「恢复默认」
+- 选中应用后先暂存，点按「应用 N 项」一起提交，或点按「撤销」放弃尚未应用的改动
 - 侧栏宽度支持拖动调整
 
 ## 安装
 
 ### 首次使用
 
-将 `Default App.app` 放入「应用程序」后打开。应用会检查 Homebrew、`/usr/local/bin`、MacPorts 和本应用的用户目录，并实际运行 `duti -V` 验证可用性。
-
-如果没有可用的 `duti`，点「一键安装」即可将随应用提供的组件安装到 `~/Library/Application Support/DefaultApp/bin/duti`。无需网络、Homebrew 或管理员权限。安装完成后会自动读取默认应用。此操作不会修改终端的 `PATH` 或覆盖系统目录里的 `duti`。
-
-点侧栏底部的「duti」可查看状态、可识别的版本号和实际使用路径，也可以点「重新检测」识别在应用外完成的安装。
+在 Apple Silicon Mac（macOS 26 或更新版本）上，将 `Default App.app` 放入「应用程序」后打开即可使用。首次启动会直接读取系统默认应用，不需要安装额外组件。
 
 ### 从源码构建
 
-需要 Xcode 26+ 和 macOS 26+。打包时会嵌入构建机的 `duti`，请选用与目标架构及最低系统版本兼容的二进制。可以通过 Homebrew 安装，或用 `DUTI_BINARY` 指定路径。
+需要 Xcode 26+ 和 macOS 26+。
 
 ```bash
 git clone https://github.com/zcyoung2000/DefaultApp.git
 cd DefaultApp
-brew install duti
 ./scripts/build.sh
 open "build/Default App.app"
 ```
 
-构建脚本会自动完成编译、生成图标、签名。
+构建脚本会自动完成编译、生成图标和本地签名。运行 `swift test` 执行回归测试。
 
 ## 实现说明
+
+### 默认应用与性能
+
+使用 Launch Services 读取文件类型的默认处理器，使用 AppKit 的 `NSWorkspace` 读取 URL Scheme 的默认处理器并提交更改。若 macOS 要求确认，请在系统弹窗中确认；应用会等待并核验结果，未确认成功的项目保留在待应用列表中。
+
+批量刷新时，同一次查询中重复出现的应用只解析一次。在同一台运行 macOS 27.2.1 的 Mac 上，以 Release 优化构建运行基准，刷新 64 种扩展名和 7 个 URL Scheme 的中位耗时从旧版（`9926732`）的约 11–12 ms 降至约 1.4 ms。这是数据刷新耗时，不包含界面绘制或系统确认时间。
 
 ### 应用选择器
 
@@ -64,7 +63,6 @@ open "build/Default App.app"
 
 ## 已知限制
 
-- 离线安装组件由 `scripts/build.sh` 打包，直接运行 `swift run` 时需要已安装的 `duti`
 - 扩展名清单是手工维护的（UTType 没有公开的「列出全部类型」接口），可以按需在 `AppCatalog.swift` 增删
 - 目前只支持 Apple Silicon + macOS 26+
 

@@ -11,10 +11,9 @@ enum AppRegistry {
             return NSWorkspace.shared.urlsForApplications(toOpen: URL(string: type.name + ":")!)
                 .compactMap { Bundle(url: $0)?.bundleIdentifier }
         }
-        let roles: [LSRolesMask] = [.viewer, .editor]
-        return Array(Set(roles.flatMap { role in
+        return [.viewer, .editor].flatMap { role in
             LSCopyAllRoleHandlersForContentType(type.utiIdentifier as CFString, role)?.takeRetainedValue() as? [String] ?? []
-        }))
+        }
     }
     typealias Candidates = (apps: [AppCandidate], recommendedIDs: Set<String>)
     private struct Catalog {

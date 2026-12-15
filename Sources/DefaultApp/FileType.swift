@@ -2,6 +2,7 @@ import Foundation
 
 struct AppCandidate: Identifiable, Hashable {
     let id, name, path: String
+    func matchesID(_ other: String?) -> Bool { other?.caseInsensitiveCompare(id) == .orderedSame }
     static func appName(_ name: String) -> String { name.hasSuffix(".app") ? String(name.dropLast(4)) : name }
     static func app(at url: URL, id: String) -> Self {
         let name = (try? url.resourceValues(forKeys: [.localizedNameKey]))?.localizedName ?? url.lastPathComponent

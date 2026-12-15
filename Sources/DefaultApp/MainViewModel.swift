@@ -10,7 +10,6 @@ enum SidebarSelection: Hashable {
 
 @MainActor final class MainViewModel: ObservableObject {
     let appModel: AppModel
-    private let dutiSetup: DutiSetup?
     private var hasStarted = false
     @Published var sidebarSelection: SidebarSelection? = .category(.all) {
         didSet { if oldValue != sidebarSelection { query = "" } }
@@ -21,16 +20,13 @@ enum SidebarSelection: Hashable {
     @Published var pickerRequest: FileType?
     @Published private(set) var statusMessage = ""
     @Published var errorMessage: String?
-    @Published private(set) var dutiStatus: DutiStatus = .checking
     var selection: SidebarSelection { sidebarSelection ?? .category(.all) }
-    var isDutiAvailable: Bool { appModel.isDutiAvailable }
-    var isLoading: Bool { appModel.isLoading || dutiStatus.isBusy }
+    var isLoading: Bool { appModel.isLoading || appModel.isApplying }
     private let order: [Int]
     private var cachedMatches: [SidebarSelection: [FileType]]?
 
-    init(appModel: AppModel, dutiSetup: DutiSetup? = nil) {
+    init(appModel: AppModel) {
         self.appModel = appModel
-        self.dutiSetup = dutiSetup
         let rows = appModel.rows
         order = rows.indices.sorted { rows[$0].name.localizedStandardCompare(rows[$1].name) == .orderedAscending }
         appModel.onChange = { [weak self] in
@@ -74,29 +70,23 @@ enum SidebarSelection: Hashable {
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
-        updateDuti(install: false)
+        AppRegistry.invalidate()
+        appModel.reload()
     }
-    func refresh() { if !isLoading { updateDuti(install: false) } }
-    func installDuti() { if !isLoading && !isDutiAvailable { updateDuti(install: true) } }
-    private func updateDuti(install: Bool) {
+    func refresh() {
+        guard !isLoading else { return }
         statusMessage = ""
-        dutiStatus = install ? .installing : .checking
-        Task {
-            let setup = dutiSetup ?? DutiSetup()
-            dutiStatus = await Task.detached(priority: .userInitiated) {
-                AppRegistry.invalidate()
-                return install ? setup.install() : setup.inspect()
-            }.value
-            if case let .ready(binary, _) = dutiStatus { appModel.useDuti(at: binary, useSystemSchemes: dutiSetup == nil) }
-            else { appModel.useDuti(at: nil, useSystemSchemes: false) }
-        }
+        AppRegistry.invalidate()
+        appModel.reload()
     }
     func discardChanges() {
         appModel.discardStagedChanges()
         statusMessage = ""
     }
-    func applyChanges() {
-        switch appModel.applyAll() {
+    func applyChanges() async {
+        guard !isLoading, appModel.pendingChangeCount > 0 else { return }
+        statusMessage = ""
+        switch await appModel.applyAll() {
         case .success:
             statusMessage = "更改已应用到系统默认应用"
             Task { [weak self, statusMessage] in
@@ -104,10 +94,11 @@ enum SidebarSelection: Hashable {
                 if self?.statusMessage == statusMessage { self?.statusMessage = "" }
             }
         case let .failure(error):
-            errorMessage = switch error as? DutiError {
-            case .missingBinary: "请刷新列表以重新检测 duti，然后按提示安装。"
+            errorMessage = switch error as? SystemDefaultError {
             case .loadInProgress: "系统默认应用仍在读取，请稍后重试。"
-            case .verificationFailed: "系统没有确认部分更改。未成功的项目仍保留在待应用列表中。"
+            case let .systemFailure(_, message): "macOS 没有完成默认应用确认：\(message)"
+            case .verificationFailed:
+                "\(error.localizedDescription)。该项仍在待应用列表中，请刷新后再试。"
             default: "系统未能应用全部更改。尚未确认成功的项目仍保留在待应用列表中。"
             }
         }
