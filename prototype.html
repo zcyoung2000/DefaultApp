@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Default App · 界面原型</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      --sidebar-width: 252px;
+      --toolbar-height: 66px;
+      --table-header-height: 38px;
+      --main-header-height: calc(var(--toolbar-height) + var(--table-header-height));
+      --toolbar-control-size: 40px;
+      --toolbar-icon-size: 18px;
+      --ink: #202124;
+      --muted: #777b80;
+      --line: rgba(30, 35, 42, 0.105);
+      --selection: rgba(75, 83, 93, 0.12);
+      --blue: #0a84ff;
+      --glass: rgba(255, 255, 255, 0.58);
+      --glass-edge: rgba(255, 255, 255, 0.88);
+      --control-shadow: 0 1px 2px rgba(20, 28, 38, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-width: 760px; min-height: 100%; margin: 0; }
+
+    body {
+      min-height: 100vh;
+      padding: 0;
+      color: var(--ink);
+      background: #e8eaec;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .window {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      width: 100vw;
+      height: 100vh;
+      min-height: 600px;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid rgba(28, 32, 38, 0.12);
+      border-radius: 13px;
+      box-shadow: 0 20px 64px rgba(32, 40, 48, 0.16), 0 2px 7px rgba(32, 40, 48, 0.08);
+      transition: grid-template-columns 180ms ease;
+    }
+
+    .sidebar {
+      z-index: 1;
+      min-width: 0;
+      overflow: auto;
+      background: rgba(239, 241, 243, 0.86);
+      border-right: 1px solid rgba(31, 36, 43, 0.09);
+      -webkit-backdrop-filter: blur(28px) saturate(1.25);
+      backdrop-filter: blur(28px) saturate(1.25);
+    }
+
+    .windowbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: var(--toolbar-height);
+      padding: 0 20px;
+    }
+
+    .traffic-lights { display: flex; align-items: center; gap: 8px; }
+
+    .traffic-light {
+      position: relative;
+      width: 12px;
+      height: 12px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      border-radius: 50%;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 0.5px 1px rgba(0, 0, 0, 0.15);
+    }
+
+    .traffic-light.close { background: #ff6058; }
+    .traffic-light.minimize { background: #ffbd2e; }
+    .traffic-light.zoom { background: #28c840; }
+
+    .sidebar-toggle {
+      display: inline-flex;
+      flex: 0 0 var(--toolbar-control-size);
+      align-items: center;
+      justify-content: center;
+      width: var(--toolbar-control-size);
+      height: var(--toolbar-control-size);
+      padding: 0;
+      border: 1px solid rgba(90, 100, 112, 0.14);
+      border-radius: 50%;
+      background: var(--glass);
+      color: #454b52;
+      box-shadow: var(--control-shadow);
+      -webkit-backdrop-filter: blur(22px) saturate(1.35);
+      backdrop-filter: blur(22px) saturate(1.35);
+      cursor: default;
+      transition: background 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+    }
+
+    .sidebar-toggle:hover, .sidebar-toggle:focus-visible {
+      border-color: rgba(90, 100, 112, 0.2);
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: 0 2px 5px rgba(20, 28, 38, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .sidebar-toggle:active { transform: scale(0.96); }
+    .sidebar-toggle svg { width: var(--toolbar-icon-size); height: var(--toolbar-icon-size); }
+
+    .window.is-sidebar-collapsed { grid-template-columns: 76px minmax(0, 1fr); }
+    .is-sidebar-collapsed .windowbar { justify-content: center; padding: 0; }
+    .is-sidebar-collapsed .traffic-lights,
+    .is-sidebar-collapsed .sidebar-content { display: none; }
+
+    .sidebar-content { padding: 12px 11px 24px; }
+
+    .nav-list { display: grid; gap: 2px; }
+
+    .nav-item {
+      display: grid;
+      grid-template-columns: 23px minmax(0, 1fr) auto;
+      align-items: center;
+      width: 100%;
+      min-height: 37px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      text-align: left;
+      cursor: default;
+      transition: background 120ms ease, color 120ms ease;
+    }
+
+    .nav-item:hover { background: rgba(80, 89, 100, 0.075); }
+
+    .nav-item[aria-current="page"] {
+      background: rgba(82, 91, 102, 0.14);
+      font-weight: 600;
+    }
+
+    .nav-icon {
+      width: 20px;
+      height: 20px;
+      color: #727981;
+    }
+
+    .nav-name { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+
+    .nav-count {
+      padding-left: 8px;
+      color: #858a90;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .main { position: relative; display: flex; min-width: 0; min-height: 0; flex-direction: column; background: #fff; }
+
+    .main-header {
+      position: absolute;
+      z-index: 2;
+      inset: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      height: var(--main-header-height);
+      background: rgba(255, 255, 255, 0.72);
+      -webkit-backdrop-filter: blur(26px) saturate(1.3);
+      backdrop-filter: blur(26px) saturate(1.3);
+    }
+
+    .main-toolbar {
+      display: flex;
+      flex: 0 0 var(--toolbar-height);
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 0 24px 0 26px;
+    }
+
+    .page-title {
+      min-width: 0;
+      height: var(--toolbar-control-size);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      font-size: 23px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      height: var(--toolbar-control-size);
+    }
+
+    .search-field {
+      display: flex;
+      align-items: center;
+      width: 294px;
+      height: var(--toolbar-control-size);
+      padding: 0 12px;
+      overflow: hidden;
+      border: 1px solid rgba(90, 100, 112, 0.14);
+      border-radius: 999px;
+      background: var(--glass);
+      box-shadow: var(--control-shadow);
+      -webkit-backdrop-filter: blur(22px) saturate(1.35);
+      backdrop-filter: blur(22px) saturate(1.35);
+      transition: width 160ms ease, border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+    }
+
+    .search-field:focus-within {
+      border-color: rgba(10, 132, 255, 0.45);
+      background: rgba(255, 255, 255, 0.84);
+      box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.12), var(--control-shadow);
+    }
+
+    .search-icon { flex: 0 0 auto; width: var(--toolbar-icon-size); height: var(--toolbar-icon-size); margin-right: 9px; color: #727981; }
+
+    .search-input {
+      width: 100%;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 20px;
+    }
+
+    .search-input::placeholder { color: #8b9096; opacity: 1; }
+
+    .clear-search {
+      display: none;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      margin-left: 5px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: #858a90;
+      cursor: default;
+    }
+
+    .clear-search.visible { display: flex; }
+    .clear-search:hover { color: #555b62; }
+
+    .refresh-button {
+      display: inline-flex;
+      flex: 0 0 var(--toolbar-control-size);
+      align-items: center;
+      justify-content: center;
+      width: var(--toolbar-control-size);
+      height: var(--toolbar-control-size);
+      padding: 0;
+      border: 1px solid rgba(90, 100, 112, 0.14);
+      border-radius: 50%;
+      background: var(--glass);
+      box-shadow: var(--control-shadow);
+      -webkit-backdrop-filter: blur(22px) saturate(1.35);
+      backdrop-filter: blur(22px) saturate(1.35);
+      cursor: default;
+      transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+    }
+
+    .refresh-button:hover, .refresh-button:focus-visible {
+      border-color: rgba(90, 100, 112, 0.2);
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: 0 2px 5px rgba(20, 28, 38, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      outline: none;
+    }
+
+    .refresh-button:active { transform: scale(0.96); }
+    .refresh-icon { width: var(--toolbar-icon-size); height: var(--toolbar-icon-size); color: #454b52; }
+    .refresh-button.is-loading .refresh-icon { animation: rotate 760ms linear infinite; }
+    @keyframes rotate { to { transform: rotate(360deg); } }
+
+    .pending-actions { display: none; align-items: center; gap: 7px; }
+    .has-pending .pending-actions { display: flex; }
+    .has-pending .search-field { width: 250px; }
+
+    .glass-action {
+      height: var(--toolbar-control-size);
+      padding: 0 12px;
+      border: 1px solid rgba(90, 100, 112, 0.14);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.62);
+      box-shadow: var(--control-shadow);
+      font-size: 13px;
+      font-weight: 550;
+      white-space: nowrap;
+      cursor: default;
+      -webkit-backdrop-filter: blur(18px) saturate(1.35);
+      backdrop-filter: blur(18px) saturate(1.35);
+    }
+
+    .glass-action:hover { background: rgba(255, 255, 255, 0.92); }
+
+    .glass-action.prominent {
+      border-color: rgba(10, 132, 255, 0.8);
+      background: #0a84ff;
+      color: white;
+      box-shadow: 0 1px 2px rgba(0, 65, 145, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .glass-action.prominent:hover { background: #0077ed; }
+
+    .table-head {
+      display: grid;
+      grid-template-columns: minmax(145px, 22%) minmax(220px, 36%) minmax(210px, 1fr);
+      align-items: center;
+      flex: 0 0 var(--table-header-height);
+      padding: 0 24px 0 26px;
+      color: #62676d;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.005em;
+    }
+
+    .column-label {
+      display: flex;
+      align-items: center;
+      height: 100%;
+      min-width: 0;
+      padding-right: 14px;
+    }
+
+    .column-label + .column-label { padding-left: 16px; }
+
+    .sort-button {
+      display: inline-flex;
+      align-items: center;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: default;
+    }
+
+    .rows {
+      min-height: 0;
+      flex: 1 1 auto;
+      padding-top: var(--main-header-height);
+      overflow: auto;
+      scroll-padding-top: var(--main-header-height);
+      scrollbar-color: rgba(75, 82, 90, 0.27) transparent;
+      scrollbar-width: thin;
+    }
+
+    .type-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(145px, 22%) minmax(220px, 36%) minmax(210px, 1fr);
+      align-items: center;
+      min-height: 53px;
+      padding: 0 24px 0 26px;
+    }
+
+    .type-row[hidden] { display: none; }
+
+    .type-row::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 48px;
+      height: 1px;
+      background: var(--line);
+      content: "";
+    }
+
+    .type-row:hover { background: rgba(40, 48, 58, 0.026); }
+
+    .extension-cell, .type-cell, .handler-cell { display: flex; align-items: center; min-width: 0; }
+
+    .extension-cell { gap: 10px; }
+
+    .file-icon {
+      display: inline-flex;
+      flex: 0 0 23px;
+      align-items: center;
+      justify-content: center;
+      width: 23px;
+      height: 27px;
+      border: 1px solid rgba(106, 115, 124, 0.23);
+      border-radius: 4px;
+      background: linear-gradient(145deg, #fff 0%, #f3f4f5 100%);
+      color: #9ca1a7;
+      box-shadow: 0 1px 2px rgba(35, 42, 49, 0.08);
+    }
+
+    .file-icon svg { width: 13px; height: 13px; }
+
+    .extension {
+      overflow: hidden;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 14px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .type-cell {
+      overflow: hidden;
+      padding-left: 16px;
+      color: #73787e;
+      font-size: 14px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .handler-cell { padding-left: 16px; }
+
+    .app-picker {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      min-height: 34px;
+      gap: 8px;
+      padding: 0 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      font-size: 14px;
+      text-align: left;
+      cursor: default;
+      transition: background 120ms ease;
+    }
+
+    .app-picker:hover, .app-picker[aria-expanded="true"] { background: rgba(65, 75, 85, 0.08); }
+    .app-picker[aria-expanded="true"] { box-shadow: inset 0 0 0 1px rgba(80, 90, 100, 0.1); }
+
+    .app-icon {
+      display: inline-flex;
+      flex: 0 0 23px;
+      align-items: center;
+      justify-content: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 1px 2px rgba(0, 0, 0, 0.13);
+    }
+
+    .app-icon.archive { background: linear-gradient(140deg, #42d76a, #16a944); }
+    .app-icon.books { background: linear-gradient(140deg, #ffae26, #f27411); }
+    .app-icon.preview { background: linear-gradient(140deg, #79d9f4, #4c8ee9); }
+    .app-icon.quicktime { background: linear-gradient(140deg, #35c7ef, #1684d6); }
+    .app-icon.zed { background: linear-gradient(140deg, #3a3d42, #111215); }
+    .app-icon.excel { background: linear-gradient(140deg, #31b66e, #137e48); }
+    .app-icon.word { background: linear-gradient(140deg, #5aa5fa, #2566c2); }
+    .app-icon.vscode { background: linear-gradient(140deg, #36c5f0, #1765ab); }
+    .app-icon.browser { background: linear-gradient(140deg, #67d6d0, #2678c8); }
+    .app-icon.mail { background: linear-gradient(140deg, #61a8fa, #2871d1); }
+    .app-icon.terminal { background: linear-gradient(140deg, #606975, #333942); }
+    .app-icon.transfer { background: linear-gradient(140deg, #62d58a, #24995c); }
+    .app-icon.torrent { background: linear-gradient(140deg, #62d98d, #23954e); }
+
+    .app-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .app-chevron { flex: 0 0 11px; width: 11px; height: 11px; color: #777d84; }
+
+    .staged-dot {
+      display: none;
+      flex: 0 0 7px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ff9f0a;
+      box-shadow: 0 0 0 2px rgba(255, 159, 10, 0.13);
+    }
+
+    .app-picker.is-staged .staged-dot { display: inline-block; }
+
+    .popover {
+      position: absolute;
+      z-index: 5;
+      top: calc(100% + 5px);
+      left: 0;
+      display: none;
+      width: 214px;
+      padding: 5px;
+      border: 1px solid rgba(50, 58, 67, 0.13);
+      border-radius: 11px;
+      background: rgba(250, 250, 251, 0.92);
+      box-shadow: 0 10px 30px rgba(24, 32, 42, 0.19), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+      -webkit-backdrop-filter: blur(26px) saturate(1.3);
+      backdrop-filter: blur(26px) saturate(1.3);
+    }
+
+    .popover.open { display: block; }
+
+    .popover-title {
+      padding: 7px 8px 5px;
+      color: #777d84;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .popover-option {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-height: 31px;
+      gap: 8px;
+      padding: 0 7px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      font-size: 13px;
+      text-align: left;
+      cursor: default;
+    }
+
+    .popover-option:hover { background: rgba(10, 132, 255, 0.12); }
+    .popover-option .app-icon { width: 19px; height: 19px; flex-basis: 19px; border-radius: 5px; font-size: 10px; }
+    .option-check { margin-left: auto; color: #0a84ff; }
+
+    .empty-state {
+      display: none;
+      flex: 1 1 auto;
+      padding-top: var(--main-header-height);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 7px;
+      color: #73787e;
+      text-align: center;
+    }
+
+    .empty-state.visible { display: flex; }
+    .empty-icon { width: 31px; height: 31px; margin-bottom: 4px; color: #a1a6ac; }
+    .empty-title { color: #3b4046; font-size: 15px; font-weight: 600; }
+    .empty-copy { font-size: 13px; }
+    .empty-clear { margin-top: 8px; border: 0; background: transparent; color: var(--blue); font-size: 13px; cursor: default; }
+
+    .status-footer {
+      display: none;
+      align-items: center;
+      min-height: 34px;
+      padding: 0 26px;
+      border-top: 1px solid var(--line);
+      color: #70767d;
+      font-size: 12px;
+    }
+
+    .status-footer.visible { display: flex; }
+    .status-dot { width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #30b45b; }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    @media (max-width: 1060px) {
+      :root { --sidebar-width: 224px; }
+      .main-toolbar { gap: 12px; padding-right: 18px; padding-left: 22px; }
+      .search-field { width: 250px; }
+      .has-pending .search-field { width: 204px; }
+      .table-head, .type-row { grid-template-columns: minmax(130px, 22%) minmax(185px, 36%) minmax(170px, 1fr); padding-right: 18px; padding-left: 22px; }
+      .page-title { font-size: 21px; }
+    }
+
+    @media (max-width: 820px) {
+      :root { --sidebar-width: 200px; }
+      .main-toolbar { gap: 10px; padding-right: 12px; padding-left: 17px; }
+      .search-field { width: 218px; }
+      .has-pending .search-field { width: 184px; }
+      .page-title { font-size: 19px; }
+      .table-head, .type-row { grid-template-columns: minmax(110px, 23%) minmax(155px, 35%) minmax(145px, 1fr); padding-right: 12px; padding-left: 17px; }
+      .type-cell, .handler-cell { padding-left: 11px; }
+      .type-row::after { left: 40px; }
+      .glass-action { padding: 0 9px; font-size: 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="window" id="appWindow">
+    <aside class="sidebar" aria-label="分类侧边栏">
+      <div class="windowbar">
+        <div class="traffic-lights">
+          <span class="traffic-light close"></span>
+          <span class="traffic-light minimize"></span>
+          <span class="traffic-light zoom"></span>
+        </div>
+        <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="隐藏侧边栏" aria-expanded="true" title="隐藏侧边栏">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2.8" y="4.3" width="26.4" height="23.4" rx="3.2" stroke="currentColor" stroke-width="2"/>
+            <path d="M11 4.8v22.4M6.7 10h1.7m-1.7 3.8h1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-content">
+        <nav class="nav-list" aria-label="默认应用分类">
+          <button class="nav-item" data-category="all" aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+            <span class="nav-name">全部类型</span><span class="nav-count">64</span>
+          </button>
+          <button class="nav-item" data-category="document">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 2.8h8l5.2 5.1V20a1.8 1.8 0 0 1-1.8 1.8H6A1.8 1.8 0 0 1 4.2 20V4.6A1.8 1.8 0 0 1 6 2.8Zm7.3 1.8v4h4.1M8 13h8m-8 3.5h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="nav-name">文档</span><span class="nav-count">15</span>
+          </button>
+          <button class="nav-item" data-category="image">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3"/><circle cx="8" cy="9" r="1.8" fill="#eff1f3"/><path d="m4.5 17 5.2-5 3.3 3 2.5-2.5 4 4.5" fill="none" stroke="#eff1f3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="nav-name">图片</span><span class="nav-count">12</span>
+          </button>
+          <button class="nav-item" data-category="media">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 3v12.3a4 4 0 1 1-2-3.5V6.1l8-1.7v8.9a4 4 0 1 1-2-3.5V2.5L14 3Z"/></svg>
+            <span class="nav-name">音视频</span><span class="nav-count">10</span>
+          </button>
+          <button class="nav-item" data-category="code">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8.5 5-6 7 6 7M15.5 5l6 7-6 7M14 3.5l-4 17" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="nav-name">开发文件</span><span class="nav-count">19</span>
+          </button>
+          <button class="nav-item" data-category="archive">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7.2 12 3l9 4.2v9.6L12 21l-9-4.2V7.2Zm9-1.9L6 8l6 2.8L18 8l-6-2.7Zm-7 5v5.2l6 2.8v-5.2l-6-2.8Zm8 8 6-2.8v-5.2l-6 2.8v5.2Z"/></svg>
+            <span class="nav-name">压缩包</span><span class="nav-count">8</span>
+          </button>
+          <button class="nav-item" data-category="scheme">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9.8 14.2 4.4-4.4M7.4 16.6l-1.1 1.1a4.2 4.2 0 0 1-5.9-5.9l4-4a4.2 4.2 0 0 1 5.9 0m5.3-.4 1.1-1.1a4.2 4.2 0 0 1 5.9 5.9l-4 4a4.2 4.2 0 0 1-5.9 0" transform="translate(1 0)" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span class="nav-name">URL Scheme</span><span class="nav-count">7</span>
+          </button>
+        </nav>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="main-header">
+        <header class="main-toolbar" id="mainToolbar">
+          <h1 class="page-title" id="pageTitle">全部类型</h1>
+
+          <div class="toolbar-actions" id="toolbarActions">
+            <label class="search-field" aria-label="搜索文件类型">
+              <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.8" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4.1 4.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              <input class="search-input" id="searchInput" type="text" role="searchbox" aria-label="搜索文件类型" placeholder="扩展名、类型或应用" autocomplete="off" spellcheck="false">
+              <button class="clear-search" id="clearSearch" type="button" aria-label="清除搜索">
+                <svg viewBox="0 0 20 20" width="13" height="13" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor" opacity=".17"/><path d="m7 7 6 6m0-6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </button>
+            </label>
+
+            <button class="refresh-button" id="refreshButton" type="button" aria-label="刷新" title="重新读取系统默认应用">
+              <svg class="refresh-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M16.1 8.1A6.4 6.4 0 1 0 16.3 11M16.2 3.8v4.8h-4.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+
+            <div class="pending-actions" aria-label="待应用更改">
+              <button class="glass-action" id="discardButton" type="button">撤销</button>
+              <button class="glass-action prominent" id="applyButton" type="button">✓&nbsp; 应用 1 项</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="table-head" aria-label="文件类型列表表头">
+          <div class="column-label">
+            <button class="sort-button" id="sortButton" type="button" aria-label="按扩展名排序，升序">
+              <span>扩展名</span>
+            </button>
+          </div>
+          <div class="column-label">类型</div>
+          <div class="column-label">默认打开应用</div>
+        </div>
+      </div>
+
+      <section class="rows" id="rows" aria-label="文件类型">
+        <article class="type-row" data-category="archive" data-extension="7z" data-type="7-zip archive" data-app="archive utility">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M6 7h2.8M6 9h2.8" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.7z</span></div>
+          <div class="type-cell">7-Zip archive</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon archive">A</span><span class="app-name">Archive Utility</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Archive Utility" data-app-class="archive" data-initial="A"><span class="app-icon archive">A</span>Archive Utility<span class="option-check">✓</span></span><span class="popover-option" data-app-name="The Unarchiver" data-app-class="archive" data-initial="U"><span class="app-icon archive">U</span>The Unarchiver</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="media" data-extension="aac" data-type="aac audio" data-app="books">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M6.1 7v3m1.5-4v5m1.5-4v3" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.aac</span></div>
+          <div class="type-cell">AAC audio</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon books">B</span><span class="app-name">Books</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Books" data-app-class="books" data-initial="B"><span class="app-icon books">B</span>Books<span class="option-check">✓</span></span><span class="popover-option" data-app-name="QuickTime Player" data-app-class="quicktime" data-initial="Q"><span class="app-icon quicktime">Q</span>QuickTime Player</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="image" data-extension="ai" data-type="adobe illustrator document" data-app="preview">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.4 9.8l1.6-2.9 1.7 2.9M5.9 9h2.3" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.ai</span></div>
+          <div class="type-cell">Adobe Illustrator document</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon preview">◉</span><span class="app-name">Preview</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Preview" data-app-class="preview" data-initial="◉"><span class="app-icon preview">◉</span>Preview<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Adobe Illustrator" data-app-class="preview" data-initial="Ai"><span class="app-icon preview">Ai</span>Adobe Illustrator</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="media" data-extension="avi" data-type="avi movie" data-app="quicktime">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M6 7.2h3v2.5H6zM7 9.7v1" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.avi</span></div>
+          <div class="type-cell">AVI movie</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon quicktime">Q</span><span class="app-name">QuickTime Player</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="QuickTime Player" data-app-class="quicktime" data-initial="Q"><span class="app-icon quicktime">Q</span>QuickTime Player<span class="option-check">✓</span></span><span class="popover-option" data-app-name="VLC" data-app-class="quicktime" data-initial="V"><span class="app-icon quicktime">V</span>VLC</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="image" data-extension="bmp" data-type="windows bmp image" data-app="preview">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.2 10 7 7l1.2 1.7 1-1.1 1.2 2.4H5.2Z" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.bmp</span></div>
+          <div class="type-cell">Windows BMP image</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon preview">◉</span><span class="app-name">Preview</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Preview" data-app-class="preview" data-initial="◉"><span class="app-icon preview">◉</span>Preview<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Photos" data-app-class="preview" data-initial="P"><span class="app-icon preview">P</span>Photos</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="archive" data-extension="bz2" data-type="bzip2 archive" data-app="archive utility">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M6.4 7h2m-2 1.7h2m-2 1.7h2" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.bz2</span></div>
+          <div class="type-cell">Bzip2 archive</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon archive">A</span><span class="app-name">Archive Utility</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Archive Utility" data-app-class="archive" data-initial="A"><span class="app-icon archive">A</span>Archive Utility<span class="option-check">✓</span></span><span class="popover-option" data-app-name="The Unarchiver" data-app-class="archive" data-initial="U"><span class="app-icon archive">U</span>The Unarchiver</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="code" data-extension="c" data-type="c source code" data-app="zed">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.5 7.1h3m-3 1.7h3m-3 1.7h1.8" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.c</span></div>
+          <div class="type-cell">C source code</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon zed">Z</span><span class="app-name">Zed</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Zed" data-app-class="zed" data-initial="Z"><span class="app-icon zed">Z</span>Zed<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Visual Studio Code" data-app-class="vscode" data-initial="V"><span class="app-icon vscode">V</span>Visual Studio Code</span><span class="popover-option" data-app-name="Xcode" data-app-class="vscode" data-initial="X"><span class="app-icon vscode">X</span>Xcode</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="code" data-extension="cpp" data-type="c++ source code" data-app="zed">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.5 7.1h3m-3 1.7h3m-3 1.7h1.8" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.cpp</span></div>
+          <div class="type-cell">C++ source code</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon zed">Z</span><span class="app-name">Zed</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Zed" data-app-class="zed" data-initial="Z"><span class="app-icon zed">Z</span>Zed<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Visual Studio Code" data-app-class="vscode" data-initial="V"><span class="app-icon vscode">V</span>Visual Studio Code</span><span class="popover-option" data-app-name="Xcode" data-app-class="vscode" data-initial="X"><span class="app-icon vscode">X</span>Xcode</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="code" data-extension="css" data-type="css" data-app="zed">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.5 7.1h3m-3 1.7h3m-3 1.7h1.8" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.css</span></div>
+          <div class="type-cell">CSS</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon zed">Z</span><span class="app-name">Zed</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Zed" data-app-class="zed" data-initial="Z"><span class="app-icon zed">Z</span>Zed<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Visual Studio Code" data-app-class="vscode" data-initial="V"><span class="app-icon vscode">V</span>Visual Studio Code</span><span class="popover-option" data-app-name="Xcode" data-app-class="vscode" data-initial="X"><span class="app-icon vscode">X</span>Xcode</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="document" data-extension="csv" data-type="comma-separated values" data-app="excel">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.7 7h2.7v3.2H5.7zM7 7v3.2M5.7 8.6h2.7" stroke="currentColor" stroke-width=".75" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.csv</span></div>
+          <div class="type-cell">Comma-separated values</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon excel">X</span><span class="app-name">Microsoft Excel</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Microsoft Excel" data-app-class="excel" data-initial="X"><span class="app-icon excel">X</span>Microsoft Excel<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Numbers" data-app-class="excel" data-initial="N"><span class="app-icon excel">N</span>Numbers</span><span class="popover-option" data-app-name="WPS Office" data-app-class="excel" data-initial="W"><span class="app-icon excel">W</span>WPS Office</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="document" data-extension="doc" data-type="microsoft word 97-2004 document" data-app="word">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.5 7.2h.9l.5 2.5.7-1.7.7 1.7.5-2.5h.8" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.doc</span></div>
+          <div class="type-cell">Microsoft Word 97–2004 document</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon word">W</span><span class="app-name">Microsoft Word</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Microsoft Word" data-app-class="word" data-initial="W"><span class="app-icon word">W</span>Microsoft Word<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Pages" data-app-class="word" data-initial="P"><span class="app-icon word">P</span>Pages</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="document" data-extension="docx" data-type="microsoft word open xml document" data-app="word">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.5 7.2h.9l.5 2.5.7-1.7.7 1.7.5-2.5h.8" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.docx</span></div>
+          <div class="type-cell">Microsoft Word Open XML document</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon word">W</span><span class="app-name">Microsoft Word</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Microsoft Word" data-app-class="word" data-initial="W"><span class="app-icon word">W</span>Microsoft Word<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Pages" data-app-class="word" data-initial="P"><span class="app-icon word">P</span>Pages</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="code" data-extension="html" data-type="html document" data-app="zed">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.7 7.2 4.9 8.5l.8 1.3m2.6-2.6.8 1.3-.8 1.3" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.html</span></div>
+          <div class="type-cell">HTML document</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon zed">Z</span><span class="app-name">Zed</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Zed" data-app-class="zed" data-initial="Z"><span class="app-icon zed">Z</span>Zed<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Visual Studio Code" data-app-class="vscode" data-initial="V"><span class="app-icon vscode">V</span>Visual Studio Code</span><span class="popover-option" data-app-name="Safari" data-app-class="vscode" data-initial="S"><span class="app-icon vscode">S</span>Safari</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="document" data-extension="md" data-type="markdown document" data-app="zed">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5 9V7l1.2 1.2L7.4 7v2m1.3.7h2" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.md</span></div>
+          <div class="type-cell">Markdown document</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon zed">Z</span><span class="app-name">Zed</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Zed" data-app-class="zed" data-initial="Z"><span class="app-icon zed">Z</span>Zed<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Obsidian" data-app-class="zed" data-initial="O"><span class="app-icon zed">O</span>Obsidian</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="document" data-extension="xlsx" data-type="microsoft excel open xml spreadsheet" data-app="excel">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M5.8 7h2.5v3.4H5.8zM7.1 7v3.4M5.8 8.7h2.5" stroke="currentColor" stroke-width=".75" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="extension">.xlsx</span></div>
+          <div class="type-cell">Microsoft Excel Open XML spreadsheet</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon excel">X</span><span class="app-name">Microsoft Excel</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Microsoft Excel" data-app-class="excel" data-initial="X"><span class="app-icon excel">X</span>Microsoft Excel<span class="option-check">✓</span></span><span class="popover-option" data-app-name="Numbers" data-app-class="excel" data-initial="N"><span class="app-icon excel">N</span>Numbers</span><span class="popover-option" data-app-name="WPS Office" data-app-class="excel" data-initial="W"><span class="app-icon excel">W</span>WPS Office</span></span></button></div>
+        </article>
+
+        <article class="type-row" data-category="archive" data-extension="zip" data-type="zip archive" data-app="archive utility">
+          <div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="M4 2.2h4.3l2.5 2.5v7.1H4V2.2Z" stroke="currentColor"/><path d="M8 2.4v2.5h2.5M6.4 6.5h1.5m-1.5 1.2h1.5m-1.5 1.2h1.5m-1.5 1.2h1.5" stroke="currentColor" stroke-width=".8" stroke-linecap="round"/></svg></span><span class="extension">.zip</span></div>
+          <div class="type-cell">ZIP archive</div>
+          <div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon archive">A</span><span class="app-name">Archive Utility</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span><span class="popover-option" data-app-name="Archive Utility" data-app-class="archive" data-initial="A"><span class="app-icon archive">A</span>Archive Utility<span class="option-check">✓</span></span><span class="popover-option" data-app-name="The Unarchiver" data-app-class="archive" data-initial="U"><span class="app-icon archive">U</span>The Unarchiver</span></span></button></div>
+        </article>
+      </section>
+
+      <div class="empty-state" id="emptyState" role="status">
+        <svg class="empty-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="13.5" cy="13.5" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="m20 20 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <div class="empty-title">没有匹配的类型</div>
+        <div class="empty-copy">试试其他扩展名、类型名称或应用名称</div>
+        <button class="empty-clear" id="emptyClear" type="button">清除搜索</button>
+      </div>
+
+      <footer class="status-footer" id="statusFooter"><span class="status-dot"></span><span id="statusText">更改已应用到系统默认应用</span></footer>
+    </main>
+  </div>
+
+  <script>
+    const windowElement = document.getElementById("appWindow");
+    const searchInput = document.getElementById("searchInput");
+    const clearSearch = document.getElementById("clearSearch");
+    const rowsContainer = document.getElementById("rows");
+    const schemeEntries = [
+      { name: "http", handler: "Safari", icon: "browser", alternatives: [["Chrome", "browser", "C"], ["Orion", "browser", "O"]] },
+      { name: "https", handler: "Safari", icon: "browser", alternatives: [["Chrome", "browser", "C"], ["Orion", "browser", "O"]] },
+      { name: "mailto", handler: "Mail", icon: "mail", alternatives: [["Microsoft Outlook", "word", "O"], ["Spark", "mail", "S"]] },
+      { name: "ssh", handler: "Terminal", icon: "terminal", alternatives: [["iTerm", "terminal", "i"], ["Termius", "terminal", "T"]] },
+      { name: "ftp", handler: "Cyberduck", icon: "transfer", alternatives: [["FileZilla", "transfer", "F"], ["ForkLift", "transfer", "F"]] },
+      { name: "sftp", handler: "Cyberduck", icon: "transfer", alternatives: [["FileZilla", "transfer", "F"], ["ForkLift", "transfer", "F"]] },
+      { name: "magnet", handler: "qBittorrent", icon: "torrent", alternatives: [["Folx", "torrent", "F"], ["Transmission", "torrent", "T"]] }
+    ];
+
+    for (const entry of schemeEntries) {
+      const options = [[entry.handler, entry.icon, entry.handler[0], true], ...entry.alternatives.map(option => [...option, false])]
+        .map(([name, icon, initial, selected]) => `<span class="popover-option" data-app-name="${name}" data-app-class="${icon}" data-initial="${initial}"><span class="app-icon ${icon}">${initial}</span>${name}${selected ? '<span class="option-check">✓</span>' : ""}</span>`)
+        .join("");
+      const row = document.createElement("article");
+      row.className = "type-row";
+      row.dataset.category = "scheme";
+      row.dataset.extension = entry.name;
+      row.dataset.type = "url scheme";
+      row.dataset.app = entry.handler.toLocaleLowerCase();
+      row.innerHTML = `<div class="extension-cell"><span class="file-icon" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none"><path d="m5.2 8.8 3.6-3.6M4.3 9.7 3.5 10.5a2.4 2.4 0 0 1-3.4-3.4l2.4-2.4a2.4 2.4 0 0 1 3.4 0m2.8-.8.8-.8a2.4 2.4 0 0 1 3.4 3.4l-2.4 2.4a2.4 2.4 0 0 1-3.4 0" transform="translate(.5 .5)" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span><span class="extension">${entry.name}</span></div><div class="type-cell">链接协议</div><div class="handler-cell"><button class="app-picker" type="button" aria-expanded="false"><span class="app-icon ${entry.icon}">${entry.handler[0]}</span><span class="app-name">${entry.handler}</span><span class="staged-dot"></span><svg class="app-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="m2.5 4.5 3.5 3 3.5-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="popover"><span class="popover-title">选择默认打开应用</span>${options}</span></button></div>`;
+      rowsContainer.append(row);
+    }
+
+    const rows = [...rowsContainer.querySelectorAll(".type-row")];
+    const navItems = [...document.querySelectorAll(".nav-item")];
+    const emptyState = document.getElementById("emptyState");
+    const pageTitle = document.getElementById("pageTitle");
+    const refreshButton = document.getElementById("refreshButton");
+    const sidebarToggle = document.getElementById("sidebarToggle");
+    const statusFooter = document.getElementById("statusFooter");
+    const statusText = document.getElementById("statusText");
+    const pending = new Map();
+    let selectedCategory = "all";
+    let sortDescending = false;
+    let statusTimer;
+
+    sidebarToggle.addEventListener("click", () => {
+      const isCollapsed = windowElement.classList.toggle("is-sidebar-collapsed");
+      const label = isCollapsed ? "显示侧边栏" : "隐藏侧边栏";
+      sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
+      sidebarToggle.setAttribute("aria-label", label);
+      sidebarToggle.title = label;
+    });
+
+    const categoryTitles = {
+      all: "全部类型",
+      document: "文档",
+      image: "图片",
+      media: "音视频",
+      code: "开发文件",
+      archive: "压缩包",
+      scheme: "URL Scheme"
+    };
+
+    function updateRows() {
+      const query = searchInput.value.trim().toLocaleLowerCase();
+      let visibleCount = 0;
+
+      for (const row of rows) {
+        const categoryMatches = selectedCategory === "all"
+          ? row.dataset.category !== "scheme"
+          : row.dataset.category === selectedCategory;
+        const searchText = `${row.dataset.extension} ${row.dataset.type} ${row.dataset.app}`.toLocaleLowerCase();
+        const searchMatches = query === "" || searchText.includes(query);
+        const visible = categoryMatches && searchMatches;
+        row.hidden = !visible;
+        if (visible) visibleCount += 1;
+      }
+
+      rowsContainer.hidden = visibleCount === 0;
+      emptyState.classList.toggle("visible", visibleCount === 0);
+      clearSearch.classList.toggle("visible", searchInput.value.length > 0);
+    }
+
+    function updatePending() {
+      const hasPending = pending.size > 0;
+      windowElement.classList.toggle("has-pending", hasPending);
+      const applyButton = document.getElementById("applyButton");
+      applyButton.textContent = `✓  应用 ${pending.size} 项`;
+    }
+
+    function closePopovers(except = null) {
+      for (const picker of document.querySelectorAll(".app-picker")) {
+        if (picker === except) continue;
+        picker.setAttribute("aria-expanded", "false");
+        picker.querySelector(".popover").classList.remove("open");
+      }
+    }
+
+    for (const item of navItems) {
+      item.addEventListener("click", () => {
+        selectedCategory = item.dataset.category;
+        navItems.forEach(navItem => navItem.removeAttribute("aria-current"));
+        item.setAttribute("aria-current", "page");
+        pageTitle.textContent = categoryTitles[selectedCategory];
+        searchInput.value = "";
+        rowsContainer.scrollTop = 0;
+        closePopovers();
+        updateRows();
+      });
+    }
+
+    searchInput.addEventListener("input", updateRows);
+    clearSearch.addEventListener("click", () => {
+      searchInput.value = "";
+      searchInput.focus();
+      updateRows();
+    });
+    document.getElementById("emptyClear").addEventListener("click", () => {
+      searchInput.value = "";
+      searchInput.focus();
+      updateRows();
+    });
+
+    for (const picker of document.querySelectorAll(".app-picker")) {
+      picker.addEventListener("click", event => {
+        const option = event.target.closest(".popover-option");
+        if (option) {
+          const row = picker.closest(".type-row");
+          const rowID = row.dataset.extension;
+          const currentName = picker.querySelector(".app-name").textContent;
+          const selectedName = option.dataset.appName;
+          const existingChange = pending.get(rowID);
+          const originalName = existingChange?.previous ?? currentName;
+          const currentIcon = picker.querySelector(".app-icon");
+          currentIcon.className = `app-icon ${option.dataset.appClass}`;
+          currentIcon.textContent = option.dataset.initial;
+          picker.querySelector(".app-name").textContent = selectedName;
+          picker.querySelectorAll(".option-check").forEach(check => check.remove());
+          const check = document.createElement("span");
+          check.className = "option-check";
+          check.textContent = "✓";
+          option.append(check);
+
+          if (selectedName.toLocaleLowerCase() === originalName.toLocaleLowerCase()) {
+            pending.delete(rowID);
+            picker.classList.remove("is-staged");
+            row.dataset.app = originalName.toLocaleLowerCase();
+          } else {
+            pending.set(rowID, { previous: originalName, selected: selectedName });
+            picker.classList.add("is-staged");
+            row.dataset.app = selectedName.toLocaleLowerCase();
+          }
+
+          updatePending();
+          updateRows();
+          closePopovers();
+          event.stopPropagation();
+          return;
+        }
+
+        const isOpen = picker.getAttribute("aria-expanded") === "true";
+        closePopovers(picker);
+        picker.setAttribute("aria-expanded", String(!isOpen));
+        picker.querySelector(".popover").classList.toggle("open", !isOpen);
+        event.stopPropagation();
+      });
+    }
+
+    document.addEventListener("click", () => closePopovers());
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") closePopovers();
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    document.getElementById("sortButton").addEventListener("click", event => {
+      sortDescending = !sortDescending;
+      const button = event.currentTarget;
+      button.setAttribute("aria-label", `按扩展名排序，${sortDescending ? "降序" : "升序"}`);
+      rows.sort((first, second) => first.dataset.extension.localeCompare(second.dataset.extension, undefined, { numeric: true }) * (sortDescending ? -1 : 1));
+      rows.forEach(row => rowsContainer.append(row));
+    });
+
+    refreshButton.addEventListener("click", () => {
+      refreshButton.classList.add("is-loading");
+      refreshButton.disabled = true;
+      statusFooter.classList.remove("visible");
+      window.setTimeout(() => {
+        refreshButton.classList.remove("is-loading");
+        refreshButton.disabled = false;
+        statusText.textContent = "已重新读取系统默认应用";
+        statusFooter.classList.add("visible");
+        window.clearTimeout(statusTimer);
+        statusTimer = window.setTimeout(() => statusFooter.classList.remove("visible"), 2200);
+      }, 700);
+    });
+
+    document.getElementById("discardButton").addEventListener("click", () => {
+      for (const [rowID, change] of pending) {
+        const row = rows.find(candidate => candidate.dataset.extension === rowID);
+        if (!row) continue;
+        const picker = row.querySelector(".app-picker");
+        const matchingOption = [...picker.querySelectorAll(".popover-option")]
+          .find(option => option.dataset.appName === change.previous);
+        if (matchingOption) {
+          const icon = picker.querySelector(".app-icon");
+          icon.className = `app-icon ${matchingOption.dataset.appClass}`;
+          icon.textContent = matchingOption.dataset.initial;
+        }
+        picker.querySelector(".app-name").textContent = change.previous;
+        picker.classList.remove("is-staged");
+        row.dataset.app = change.previous.toLocaleLowerCase();
+      }
+      pending.clear();
+      updatePending();
+      updateRows();
+    });
+
+    document.getElementById("applyButton").addEventListener("click", () => {
+      pending.clear();
+      document.querySelectorAll(".app-picker.is-staged").forEach(picker => picker.classList.remove("is-staged"));
+      updatePending();
+      statusText.textContent = "更改已应用到系统默认应用";
+      statusFooter.classList.add("visible");
+      window.clearTimeout(statusTimer);
+      statusTimer = window.setTimeout(() => statusFooter.classList.remove("visible"), 2600);
+    });
+
+    updateRows();
+  </script>
+</body>
+</html>

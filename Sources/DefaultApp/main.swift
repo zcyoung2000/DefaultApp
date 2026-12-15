@@ -2,8 +2,7 @@ import AppKit
 
 let appDelegate = AppDelegate()
 
-@main
-struct DefaultApp {
+@main struct DefaultApp {
     static func main() {
         let app = NSApplication.shared
         app.delegate = appDelegate
@@ -14,103 +13,58 @@ struct DefaultApp {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowController: MainWindowController?
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
         windowController = MainWindowController()
         windowController?.show()
         NSApp.activate(ignoringOtherApps: true)
     }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    @objc private func toggleSidebar(_ sender: Any?) { windowController?.toggleSidebar() }
 
     private func installMainMenu() {
-        let mainMenu = NSMenu()
+        let main = NSMenu()
+        let app = main.submenu("默认应用")
+        app.addItem(withTitle: "关于默认应用", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        NSApp.servicesMenu = app.submenu("服务")
+        app.addItem(.separator())
+        app.addItem(withTitle: "隐藏默认应用", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "隐藏其他", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+            .keyEquivalentModifierMask = [.option, .command]
+        app.addItem(withTitle: "全部显示", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "退出默认应用", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        let appMenu = NSMenu(title: "默认应用")
-        mainMenu.addItem(withTitle: "默认应用", action: nil, keyEquivalent: "").submenu = appMenu
+        let edit = main.submenu("编辑")
+        edit.addItem(withTitle: "撤销", action: NSSelectorFromString("undo:"), keyEquivalent: "z")
+        edit.addItem(withTitle: "重做", action: NSSelectorFromString("redo:"), keyEquivalent: "z")
+            .keyEquivalentModifierMask = [.shift, .command]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let sidebar = main.submenu("显示").addItem(withTitle: "切换侧边栏", action: #selector(toggleSidebar(_:)), keyEquivalent: "s")
+        sidebar.keyEquivalentModifierMask = [.command, .option]
+        sidebar.target = self
 
-        appMenu.addItem(
-            withTitle: "关于默认应用",
-            action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
-            keyEquivalent: ""
-        )
-        appMenu.addItem(.separator())
-
-        let servicesMenu = NSMenu(title: "服务")
-        appMenu.addItem(withTitle: "服务", action: nil, keyEquivalent: "").submenu = servicesMenu
-        NSApp.servicesMenu = servicesMenu
-        appMenu.addItem(.separator())
-
-        appMenu.addItem(
-            withTitle: "隐藏默认应用",
-            action: #selector(NSApplication.hide(_:)),
-            keyEquivalent: "h"
-        )
-        let hideOthersItem = appMenu.addItem(
-            withTitle: "隐藏其他",
-            action: #selector(NSApplication.hideOtherApplications(_:)),
-            keyEquivalent: "h"
-        )
-        hideOthersItem.keyEquivalentModifierMask = [.option, .command]
-        appMenu.addItem(
-            withTitle: "全部显示",
-            action: #selector(NSApplication.unhideAllApplications(_:)),
-            keyEquivalent: ""
-        )
-        appMenu.addItem(.separator())
-        appMenu.addItem(
-            withTitle: "退出默认应用",
-            action: #selector(NSApplication.terminate(_:)),
-            keyEquivalent: "q"
-        )
-
-        let editMenu = NSMenu(title: "编辑")
-        mainMenu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = editMenu
-
-        editMenu.addItem(withTitle: "撤销", action: NSSelectorFromString("undo:"), keyEquivalent: "z")
-        let redoItem = editMenu.addItem(
-            withTitle: "重做",
-            action: NSSelectorFromString("redo:"),
-            keyEquivalent: "z"
-        )
-        redoItem.keyEquivalentModifierMask = [.shift, .command]
-        editMenu.addItem(.separator())
-        editMenu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "拷贝", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-
-        // 文本编辑命令交给响应链，由当前文本控件及其 undoManager 处理。
-        for item in editMenu.items where !item.isSeparatorItem {
-            item.target = nil
-        }
-
-        let windowMenu = NSMenu(title: "窗口")
-        mainMenu.addItem(withTitle: "窗口", action: nil, keyEquivalent: "").submenu = windowMenu
-
-        windowMenu.addItem(
-            withTitle: "最小化",
-            action: #selector(NSWindow.performMiniaturize(_:)),
-            keyEquivalent: "m"
-        )
-        windowMenu.addItem(withTitle: "缩放", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
-        windowMenu.addItem(.separator())
-        windowMenu.addItem(
-            withTitle: "关闭窗口",
-            action: #selector(NSWindow.performClose(_:)),
-            keyEquivalent: "w"
-        )
-        windowMenu.addItem(.separator())
-        windowMenu.addItem(
-            withTitle: "前置全部窗口",
-            action: #selector(NSApplication.arrangeInFront(_:)),
-            keyEquivalent: ""
-        )
-        NSApp.windowsMenu = windowMenu
-
-        NSApp.mainMenu = mainMenu
+        let window = main.submenu("窗口")
+        window.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: "缩放", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        window.addItem(.separator())
+        window.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        window.addItem(.separator())
+        window.addItem(withTitle: "前置全部窗口", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        NSApp.windowsMenu = window
+        NSApp.mainMenu = main
     }
+}
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+private extension NSMenu {
+    func submenu(_ title: String) -> NSMenu {
+        let menu = NSMenu(title: title)
+        addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = menu
+        return menu
     }
 }

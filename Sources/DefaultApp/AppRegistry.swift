@@ -1,85 +1,75 @@
 import AppKit
 import CoreServices
+import Synchronization
 
-/// 枚举本机已安装的 .app，用于候选应用列表。
 enum AppRegistry {
-    private static let searchPaths = [
-        "/Applications",
-        "/System/Applications",
-        "/System/Applications/Utilities",
-        "\(NSHomeDirectory())/Applications",
-        "/Developer/Applications",
-        "/Applications/Xcode.app/Contents/Applications",
-    ]
-
-    private static let excludedBundleIDs: Set<String> = [
-        "com.apple.finder",
-        "com.apple.loginwindow",
-    ]
-
-    /// 使用 Launch Services 的类型/协议注册信息筛选，与系统“打开方式”保持一致。
-    static func candidates(for type: FileType, isScheme: Bool) -> (apps: [AppCandidate], recommendedIDs: Set<String>) {
-        let identifiers: [String]
-        if isScheme {
-            identifiers = NSWorkspace.shared.urlsForApplications(
-                toOpen: URL(string: "\(type.fileExtension):")!
-            ).compactMap { Bundle(url: $0)?.bundleIdentifier }
-        } else {
-            let viewerIDs = LSCopyAllRoleHandlersForContentType(type.utiIdentifier as CFString, .viewer)?
-                .takeRetainedValue() as? [String] ?? []
-            let editorIDs = LSCopyAllRoleHandlersForContentType(type.utiIdentifier as CFString, .editor)?
-                .takeRetainedValue() as? [String] ?? []
-            identifiers = Array(Set(viewerIDs + editorIDs))
+    private static let paths = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
+        "\(NSHomeDirectory())/Applications", "/Developer/Applications", "/Applications/Xcode.app/Contents/Applications"]
+    private static let excluded: Set<String> = ["com.apple.finder", "com.apple.loginwindow"]
+    private static func registered(for type: FileType) -> [String] {
+        if type.isScheme {
+            return NSWorkspace.shared.urlsForApplications(toOpen: URL(string: type.name + ":")!)
+                .compactMap { Bundle(url: $0)?.bundleIdentifier }
         }
-
-        var apps = installedApps()
-        var seen = Set(apps.map { $0.id.lowercased() })
-        // 系统注册的应用可能装在扫描目录之外，也要出现在候选中。
-        for identifier in identifiers where !excludedBundleIDs.contains(identifier.lowercased()) {
-            guard !seen.contains(identifier.lowercased()),
-                  let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier),
-                  let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { continue }
-            guard seen.insert(bundleID.lowercased()).inserted else { continue }
-            apps.append(AppCandidate(
-                id: bundleID,
-                name: url.deletingPathExtension().lastPathComponent,
-                path: url.path
-            ))
-        }
-        // 保留当前（含暂存）应用，方便识别当前设置。
-        if let current = type.handler, seen.insert(current.id.lowercased()).inserted {
-            apps.append(current)
-        }
-        apps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        return (apps, Set(identifiers.map { $0.lowercased() }))
+        let roles: [LSRolesMask] = [.viewer, .editor]
+        return Array(Set(roles.flatMap { role in
+            LSCopyAllRoleHandlersForContentType(type.utiIdentifier as CFString, role)?.takeRetainedValue() as? [String] ?? []
+        }))
     }
-
-    /// 扫描并缓存。按名字排序。
-    static func installedApps() -> [AppCandidate] {
-        var results: [AppCandidate] = []
-        var seen = Set<String>()
-
-        for directory in searchPaths {
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory) else {
-                continue
+    typealias Candidates = (apps: [AppCandidate], recommendedIDs: Set<String>)
+    private struct Catalog {
+        let created = ContinuousClock.now
+        let stamps: [Int]
+        let installed: [AppCandidate]
+        let ids: Set<String>
+        var lists: [String: (handler: AppCandidate?, result: Candidates)] = [:]
+    }
+    private static let cache = Mutex<Catalog?>(nil)
+    static func invalidate() { cache.withLock { $0 = nil } }
+    static func candidates(for type: FileType) -> Candidates {
+        cache.withLock { catalog in
+            let stamps = paths.map { path in
+                var info = stat()
+                guard stat(path, &info) == 0 else { return 0 }
+                return info.st_mtimespec.tv_sec &* 1_000_000_000 &+ info.st_mtimespec.tv_nsec
             }
+            if catalog?.stamps != stamps || catalog.map({ $0.created.duration(to: .now) >= .seconds(30) }) == true {
+                let apps = installedApps()
+                catalog = Catalog(stamps: stamps, installed: apps, ids: Set(apps.map { $0.id.lowercased() }))
+            }
+            guard let current = catalog else { preconditionFailure("Missing application catalog") }
+            let key = type.isScheme ? type.id : type.utiIdentifier
+            if let list = current.lists[key], list.handler == type.handler { return list.result }
+            let result = assemble(type, catalog: current)
+            catalog?.lists[key] = (type.handler, result)
+            return result
+        }
+    }
+    private static func installedApps() -> [AppCandidate] {
+        var apps: [AppCandidate] = [], seen = Set<String>()
+        let manager = FileManager.default
+        for directory in paths {
+            let names = (try? manager.contentsOfDirectory(atPath: directory)) ?? []
             for name in names where name.hasSuffix(".app") {
-                let path = (directory as NSString).appendingPathComponent(name)
-                guard let bundle = Bundle(url: URL(fileURLWithPath: path)),
-                      let identifier = bundle.bundleIdentifier
-                else { continue }
-                guard !excludedBundleIDs.contains(identifier), !seen.contains(identifier) else { continue }
-                seen.insert(identifier)
-                results.append(
-                    AppCandidate(
-                        id: identifier,
-                        name: (name as NSString).deletingPathExtension,
-                        path: path
-                    )
-                )
+                let url = URL(fileURLWithPath: directory + "/" + name)
+                guard let id = Bundle(url: url)?.bundleIdentifier, !excluded.contains(id), seen.insert(id).inserted else { continue }
+                apps.append(.app(at: url, id: id))
             }
         }
-
-        return results.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+    private static func assemble(_ type: FileType, catalog: Catalog) -> Candidates {
+        let identifiers = registered(for: type)
+        var apps = catalog.installed, seen = catalog.ids
+        for id in identifiers where !excluded.contains(id.lowercased()) && !seen.contains(id.lowercased()) {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id),
+                  let bundleID = Bundle(url: url)?.bundleIdentifier, seen.insert(bundleID.lowercased()).inserted else { continue }
+            apps.append(.app(at: url, id: bundleID))
+        }
+        if let current = type.handler, !seen.contains(current.id.lowercased()) { apps.append(current) }
+        if apps.count != catalog.installed.count {
+            apps.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+        return (apps, Set(identifiers.map { $0.lowercased() }))
     }
 }

@@ -1,154 +1,105 @@
-import AppKit
+import Foundation
 
-/// 管理类型清单与待应用的改动。
-@MainActor
-final class AppModel {
-    private(set) var fileTypes: [FileType] = []
-    private(set) var schemes: [URLScheme] = []
-    private(set) var schemeLoaded: Set<String> = []
+@MainActor final class AppModel {
+    private(set) var rows = AppCatalog.fileTypes() + AppCatalog.schemes.map {
+        FileType(name: $0, utiIdentifier: "", typeName: "URL Scheme", category: .all)
+    }
+    var fileTypes: [FileType] { Array(rows.dropLast(AppCatalog.schemes.count)) }
+    var schemes: [FileType] { Array(rows.suffix(AppCatalog.schemes.count)) }
     private(set) var lastLoadError: Error?
-
+    private(set) var isLoading = false
     var onChange: (() -> Void)?
-
-    private let duti = DutiClient()
-    /// 已改动但尚未写入系统的类型 id（普通类型用 "ext:<name>"，scheme 用 "scheme:<name>"）。
-    private var stagedIDs: Set<String> = []
-
+    private var duti: DutiClient
+    private var staged = Set<String>()
+    private var originalIDs: [String: String] = [:]
+    private var generation = 0
     var isDutiAvailable: Bool { duti.isAvailable }
+    var pendingChangeCount: Int { staged.count }
+    func isStaged(_ type: FileType) -> Bool { staged.contains(type.id) }
+    func isSchemeStaged(_ name: String) -> Bool { staged.contains("scheme:" + name) }
+    init(duti: DutiClient = DutiClient(binaryURL: nil)) { self.duti = duti }
 
-    init() {
-        // 先用空 handler 渲染骨架，duti 查询放到后台，避免主线程被 70 次子进程阻塞。
-        fileTypes = AppCatalog.fileTypes()
-        schemes = AppCatalog.schemes.map { URLScheme(name: $0, handler: nil) }
+    func useDuti(at binary: URL?, useSystemSchemes: Bool) {
+        duti = DutiClient(binaryURL: binary, useSystemLookup: true, useSystemSchemes: useSystemSchemes)
+        lastLoadError = nil
+        reload()
     }
 
     func reload() {
-        guard duti.isAvailable else {
+        generation &+= 1
+        isLoading = isDutiAvailable
+        onChange?()
+        guard isLoading else { return }
+        Task { [generation, duti, rows] in
+            let results = await Task.detached(priority: .userInitiated) {
+                duti.readAll(rows)
+            }.value
+            guard generation == self.generation else { return }
+            lastLoadError = nil
+            for (index, result) in results.enumerated() {
+                let id = rows[index].id
+                do {
+                    let handler = try result.get()
+                    originalIDs[id] = handler?.id
+                    if let handler, handler.id == self.rows[index].handler?.id { staged.remove(id) }
+                    if !staged.contains(id) { self.rows[index].handler = handler }
+                    self.rows[index].isLoaded = true
+                    self.rows[index].hasLoadError = false
+                } catch {
+                    lastLoadError = lastLoadError ?? error
+                    originalIDs[id] = nil
+                    if !staged.contains(id) { self.rows[index].handler = nil }
+                    self.rows[index].isLoaded = false
+                    self.rows[index].hasLoadError = true
+                }
+            }
+            isLoading = false
             onChange?()
-            return
-        }
-
-        let client = duti
-        let extensions = fileTypes.map(\.fileExtension)
-        let schemeNames = schemes.map(\.name)
-
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            var handlers: [String: AppCandidate] = [:]
-            var failedExtensions = Set<String>()
-            var loadError: Error?
-            for ext in extensions {
-                do {
-                    handlers[ext] = try client.defaultHandler(forExtension: ext)
-                } catch {
-                    loadError = loadError ?? error
-                    failedExtensions.insert(ext)
-                    handlers[ext] = nil
-                }
-            }
-            var schemeHandlers: [String: AppCandidate] = [:]
-            var failedSchemes = Set<String>()
-            for name in schemeNames {
-                do {
-                    schemeHandlers[name] = try client.defaultHandler(forScheme: name)
-                } catch {
-                    loadError = loadError ?? error
-                    failedSchemes.insert(name)
-                    schemeHandlers[name] = nil
-                }
-            }
-
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.lastLoadError = loadError
-                for index in self.fileTypes.indices {
-                    self.fileTypes[index].handler = handlers[self.fileTypes[index].fileExtension] ?? nil
-                    self.fileTypes[index].hasLoadError = failedExtensions.contains(self.fileTypes[index].fileExtension)
-                    self.fileTypes[index].isLoaded = !self.fileTypes[index].hasLoadError
-                }
-                for index in self.schemes.indices {
-                    self.schemes[index].handler = schemeHandlers[self.schemes[index].name] ?? nil
-                    if failedSchemes.contains(self.schemes[index].name) {
-                        self.schemeLoaded.remove(self.schemes[index].name)
-                    } else {
-                        self.schemeLoaded.insert(self.schemes[index].name)
-                    }
-                }
-                self.stagedIDs.removeAll()
-                self.onChange?()
-            }
         }
     }
 
-    var pendingChangeCount: Int { stagedIDs.count }
-
-    var hasPendingChanges: Bool { !stagedIDs.isEmpty }
-
-    func isStaged(_ fileType: FileType) -> Bool {
-        stagedIDs.contains(fileType.id)
-    }
-
-    func isSchemeStaged(_ name: String) -> Bool {
-        stagedIDs.contains("scheme:" + name)
-    }
-
-    func stageScheme(handler: AppCandidate, scheme: String) {
-        guard let index = schemes.firstIndex(where: { $0.name == scheme }) else { return }
-        guard schemes[index].handler?.id != handler.id else { return }
-        schemes[index].handler = handler
-        stagedIDs.insert("scheme:" + scheme)
-        onChange?()
-    }
-
-    func stage(handler: AppCandidate, for fileType: FileType) {
-        guard let index = fileTypes.firstIndex(where: { $0.id == fileType.id }) else { return }
-        guard fileTypes[index].handler?.id != handler.id else { return }
-        fileTypes[index].handler = handler
-        stagedIDs.insert(fileType.id)
-        onChange?()
+    func stageScheme(handler: AppCandidate, scheme: String) { stage(handler, id: "scheme:" + scheme) }
+    func stage(handler: AppCandidate, for type: FileType) { stage(handler, id: type.id) }
+    private func stage(_ handler: AppCandidate, id: String) {
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
+        let pending = originalIDs[id] != handler.id
+        let changed = pending != staged.contains(id) || rows[index].handler?.id != handler.id
+        if pending && !changed { return }
+        if pending { staged.insert(id) } else { staged.remove(id) }
+        rows[index].handler = handler
+        if changed { onChange?() }
     }
 
     func applyAll() -> Result<Void, Error> {
-        for type in fileTypes where stagedIDs.contains(type.id) {
-            guard let handler = type.handler else { continue }
-            do {
-                try duti.setDefaultHandler(bundleID: handler.id, forExtension: type.fileExtension)
-            } catch {
-                return .failure(error)
+        guard !isLoading else { return .failure(DutiError.loadInProgress) }
+        defer { onChange?() }
+        return Result {
+            for row in rows where isStaged(row) {
+                guard let handler = row.handler else { continue }
+                let actual = try duti.apply(handler, to: row)
+                staged.remove(row.id)
+                if row.isScheme {
+                    originalIDs[row.id] = handler.id
+                    continue
+                }
+                for index in rows.indices where rows[index].utiIdentifier == row.utiIdentifier {
+                    let id = rows[index].id
+                    originalIDs[id] = actual.id
+                    if !staged.contains(id) { rows[index].handler = actual }
+                }
             }
         }
-        for scheme in schemes where stagedIDs.contains("scheme:" + scheme.name) {
-            guard let handler = scheme.handler else { continue }
-            do {
-                try duti.setDefaultHandler(bundleID: handler.id, forScheme: scheme.name)
-            } catch {
-                return .failure(error)
-            }
-        }
-        stagedIDs.removeAll()
-        onChange?()
-        return .success(())
     }
 
-    /// 放弃尚未应用的改动，恢复到系统当前的真实状态。
     func discardStagedChanges() {
-        for id in stagedIDs {
-            if id.hasPrefix("scheme:") {
-                let name = String(id.dropFirst("scheme:".count))
-                guard let index = schemes.firstIndex(where: { $0.name == name }) else { continue }
-                schemes[index].handler = try? duti.defaultHandler(forScheme: name)
-            } else {
-                guard let index = fileTypes.firstIndex(where: { $0.id == id }) else { continue }
-                fileTypes[index].handler = try? duti.defaultHandler(forExtension: fileTypes[index].fileExtension)
-            }
+        for index in rows.indices where isStaged(rows[index]) {
+            do {
+                let handler = try duti.read(rows[index])
+                rows[index].handler = handler
+                originalIDs[rows[index].id] = handler?.id
+            } catch { rows[index].handler = nil }
         }
-        stagedIDs.removeAll()
+        staged.removeAll()
         onChange?()
     }
-}
-
-struct URLScheme: Identifiable, Hashable {
-    let name: String
-    var handler: AppCandidate?
-
-    var id: String { name }
 }
