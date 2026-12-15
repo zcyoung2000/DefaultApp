@@ -1,6 +1,6 @@
 # DefaultApp
 
-原生 macOS 默认应用管理器。用图形界面查看和修改文件扩展名与 URL Scheme 的默认打开应用，无需安装 `duti` 或 Homebrew。
+原生 macOS 默认应用管理器。用图形界面查看和修改文件扩展名与 URL Scheme 的默认打开应用。
 
 ## 为什么做这个
 
