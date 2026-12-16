@@ -14,7 +14,13 @@ import Foundation
     private var staged = Set<String>()
     private var originalIDs: [String: String] = [:]
     private var generation = 0
-    var pendingChangeCount: Int { staged.count }
+    var pendingChangeCount: Int {
+        let keys = staged.compactMap { id -> String? in
+            guard let row = rows.first(where: { $0.id == id }) else { return nil }
+            return changeKey(for: row)
+        }
+        return Set(keys).count
+    }
     func isStaged(_ type: FileType) -> Bool { staged.contains(type.id) }
     func isSchemeStaged(_ name: String) -> Bool { staged.contains("scheme:" + name) }
     init(systemDefaults: SystemDefaultClient = SystemDefaultClient()) { self.systemDefaults = systemDefaults }
@@ -56,12 +62,24 @@ import Foundation
     func stage(handler: AppCandidate, for type: FileType) { stage(handler, id: type.id) }
     private func stage(_ handler: AppCandidate, id: String) {
         guard !isApplying, let index = rows.firstIndex(where: { $0.id == id }) else { return }
-        let pending = !handler.matchesID(originalIDs[id])
-        let changed = pending != staged.contains(id) || !handler.matchesID(rows[index].handler?.id)
-        if pending && !changed { return }
-        if pending { staged.insert(id) } else { staged.remove(id) }
-        rows[index].handler = handler
+        let selectedRow = rows[index]
+        let affectedIndices = selectedRow.isScheme ? [index] : rows.indices.filter {
+            !rows[$0].isScheme && rows[$0].utiIdentifier == selectedRow.utiIdentifier
+        }
+        var changed = false
+        for affectedIndex in affectedIndices {
+            let affectedID = rows[affectedIndex].id
+            let pending = !handler.matchesID(originalIDs[affectedID])
+            changed = changed || pending != staged.contains(affectedID) ||
+                !handler.matchesID(rows[affectedIndex].handler?.id)
+            if pending { staged.insert(affectedID) } else { staged.remove(affectedID) }
+            rows[affectedIndex].handler = handler
+        }
         if changed { onChange?() }
+    }
+
+    private func changeKey(for row: FileType) -> String {
+        row.isScheme ? row.id : "uti:" + row.utiIdentifier
     }
 
     func applyAll() async -> Result<Void, Error> {
@@ -73,20 +91,23 @@ import Foundation
             onChange?()
         }
         do {
+            var appliedChanges = Set<String>()
             for row in rows where isStaged(row) {
+                guard appliedChanges.insert(changeKey(for: row)).inserted else { continue }
                 guard let handler = row.handler else { continue }
                 let actual = try await Task.detached(priority: .userInitiated) { [systemDefaults] in
                     try await systemDefaults.apply(handler, to: row)
                 }.value
-                staged.remove(row.id)
                 if row.isScheme {
+                    staged.remove(row.id)
                     originalIDs[row.id] = handler.id
                     continue
                 }
                 for index in rows.indices where rows[index].utiIdentifier == row.utiIdentifier {
                     let id = rows[index].id
+                    staged.remove(id)
                     originalIDs[id] = actual.id
-                    if !staged.contains(id) { rows[index].handler = actual }
+                    rows[index].handler = actual
                 }
             }
             return .success(())

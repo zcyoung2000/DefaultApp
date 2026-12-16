@@ -59,6 +59,16 @@ final class AppPickerModelTests: XCTestCase {
         XCTAssertFalse(model.isLoading)
         XCTAssertEqual(model.candidates.map(\.id), [candidate.id])
     }
+
+    func testCurrentApplicationMatchingIsCaseInsensitive() {
+        let model = AppPickerModel(currentID: "ORG.EXAMPLE.APP")
+        let app = AppCandidate(id: "org.example.app", name: "App", path: "/Applications/App.app")
+        let request = model.beginPresentation(currentID: "ORG.EXAMPLE.APP")
+        model.loadCandidates([app], recommendedIDs: [], for: request)
+
+        XCTAssertEqual(model.selection, app.id)
+        XCTAssertTrue(model.selectedIsCurrent)
+    }
 }
 
 @MainActor
@@ -116,6 +126,27 @@ final class AppModelTests: XCTestCase {
         model.stage(handler: changed, for: fileType)
         XCTAssertEqual(model.pendingChangeCount, 1)
         XCTAssertTrue(model.isStaged(fileType))
+    }
+
+    func testStagingOneExtensionUpdatesItsUTTypeAliasesAsOneChange() throws {
+        let model = AppModel()
+        let jpeg = try XCTUnwrap(model.fileTypes.first { $0.fileExtension == "jpg" })
+        let jpg = try XCTUnwrap(model.fileTypes.first { $0.fileExtension == "jpeg" })
+        let yaml = try XCTUnwrap(model.fileTypes.first { $0.fileExtension == "yaml" })
+        let yml = try XCTUnwrap(model.fileTypes.first { $0.fileExtension == "yml" })
+        let editor = AppCandidate(id: "org.example.Editor", name: "Editor", path: "")
+
+        model.stage(handler: editor, for: jpeg)
+        XCTAssertEqual(model.pendingChangeCount, 1)
+        XCTAssertEqual(model.fileTypes.first { $0.id == jpeg.id }?.handler, editor)
+        XCTAssertEqual(model.fileTypes.first { $0.id == jpg.id }?.handler, editor)
+        XCTAssertTrue(model.isStaged(jpeg))
+        XCTAssertTrue(model.isStaged(jpg))
+
+        model.stage(handler: editor, for: yaml)
+        XCTAssertEqual(model.pendingChangeCount, 2)
+        XCTAssertEqual(model.fileTypes.first { $0.id == yml.id }?.handler, editor)
+        XCTAssertTrue(model.isStaged(yml))
     }
 }
 

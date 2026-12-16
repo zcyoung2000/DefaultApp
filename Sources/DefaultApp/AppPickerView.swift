@@ -39,7 +39,7 @@ import SwiftUI
             (showsAllApps || recommended.contains($0.id.lowercased())) && (text.isEmpty ||
                 $0.name.localizedCaseInsensitiveContains(text) || $0.id.localizedCaseInsensitiveContains(text))
         }
-        if selected == nil { selection = candidates.first { $0.id == currentID }?.id ?? candidates.first?.id }
+        if selected == nil { selection = candidates.first { $0.matchesID(currentID) }?.id ?? candidates.first?.id }
     }
     private var selected: AppCandidate? { candidates.first { $0.id == selection } }
     func confirmSelection() { if let selected { choose(selected) } }
@@ -61,6 +61,7 @@ import SwiftUI
         case (false, false): ("没有匹配的推荐应用", "请尝试其他关键词，或切换到“全部应用”。")
         }
     }
+    var selectedIsCurrent: Bool { selected?.matchesID(currentID) == true }
 }
 
 struct AppPickerView: View {
@@ -160,7 +161,7 @@ struct AppPickerView: View {
         }.padding(.horizontal, 6).padding(.vertical, 4)
     }
     private func row(_ app: AppCandidate) -> some View {
-        let current = app.id == model.currentID
+        let current = app.matchesID(model.currentID)
         return HStack(spacing: 12) {
             AppIconView(path: app.path).frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 1.5) {
@@ -183,7 +184,7 @@ struct AppPickerView: View {
                 .font(.callout).foregroundStyle(.secondary)
             Spacer(minLength: 12)
             Button("取消", action: model.cancel).focusEffectDisabled().keyboardShortcut(.cancelAction)
-            Button(model.selection == model.currentID ? "完成" : "暂存更改", action: model.confirmSelection)
+            Button(model.selectedIsCurrent ? "完成" : "暂存更改", action: model.confirmSelection)
                 .buttonStyle(.borderedProminent).focusEffectDisabled().keyboardShortcut(.defaultAction)
                 .disabled(model.isLoading || model.selection == nil)
         }.padding(.horizontal, 20).padding(.vertical, 13).background(.bar)

@@ -26,7 +26,7 @@ macOS 自带的「更改全部」按钮只能改当前文件，想批量查看�
 
 ### 首次使用
 
-在 Apple Silicon Mac（macOS 26 或更新版本）上，将 `Default App.app` 放入「应用程序」后打开即可使用。首次启动会直接读取系统默认应用，不需要安装额外组件。
+在 Apple Silicon Mac（macOS 26 或更新版本）上，从 [GitHub Releases](https://github.com/zcyoung2000/DefaultApp/releases/latest) 下载应用，将 `Default App.app` 放入「应用程序」后打开即可使用。首次启动会直接读取系统默认应用，不需要安装额外组件。
 
 ### 从源码构建
 

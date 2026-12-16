@@ -1,5 +1,4 @@
 import AppKit
-import CoreServices
 import UniformTypeIdentifiers
 
 enum SystemDefaultError: LocalizedError {
@@ -38,11 +37,7 @@ struct SystemDefaultClient {
             guard let url = URL(string: row.name + ":") else { return nil }
             applicationURL = workspace.urlForApplication(toOpen: url)
         } else {
-            guard let identifier = LSCopyDefaultRoleHandlerForContentType(
-                row.utiIdentifier as CFString,
-                .all
-            )?.takeRetainedValue() as String? else { return nil }
-            applicationURL = workspace.urlForApplication(withBundleIdentifier: identifier)
+            applicationURL = workspace.urlForApplication(toOpen: UTType(importedAs: row.utiIdentifier))
         }
         guard let applicationURL else { return nil }
         if let app = resolved[applicationURL.path] { return app }

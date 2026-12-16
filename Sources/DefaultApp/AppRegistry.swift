@@ -1,6 +1,6 @@
 import AppKit
-import CoreServices
 import Synchronization
+import UniformTypeIdentifiers
 
 enum AppRegistry {
     private static let paths = ["/Applications", "/System/Applications", "/System/Applications/Utilities",
@@ -11,9 +11,8 @@ enum AppRegistry {
             return NSWorkspace.shared.urlsForApplications(toOpen: URL(string: type.name + ":")!)
                 .compactMap { Bundle(url: $0)?.bundleIdentifier }
         }
-        return [.viewer, .editor].flatMap { role in
-            LSCopyAllRoleHandlersForContentType(type.utiIdentifier as CFString, role)?.takeRetainedValue() as? [String] ?? []
-        }
+        return NSWorkspace.shared.urlsForApplications(toOpen: UTType(importedAs: type.utiIdentifier))
+            .compactMap { Bundle(url: $0)?.bundleIdentifier }
     }
     typealias Candidates = (apps: [AppCandidate], recommendedIDs: Set<String>)
     private struct Catalog {
