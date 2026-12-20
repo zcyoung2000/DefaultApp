@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import XCTest
 @testable import DefaultApp
 
@@ -166,5 +167,131 @@ final class AppRegistryTests: XCTestCase {
         let rebuilt = AppRegistry.candidates(for: row)
         XCTAssertEqual(rebuilt.apps, initial.apps)
         XCTAssertEqual(rebuilt.recommendedIDs, initial.recommendedIDs)
+    }
+}
+
+final class FileTypeSymbolTests: XCTestCase {
+    func testExtensionLabelsDoNotAddLeadingDot() throws {
+        let type = try XCTUnwrap(AppCatalog.fileTypes().first { $0.fileExtension == "7z" })
+        XCTAssertEqual(type.label, "7z")
+    }
+
+    func testEveryCatalogTypeHasAStableIconGlyph() {
+        let types = AppCatalog.fileTypes() + AppCatalog.schemes.map {
+            FileType(name: $0, utiIdentifier: "", typeName: "URL Scheme", category: .all)
+        }
+
+        XCTAssertEqual(types.count, 71)
+        for type in types {
+            XCTAssertTrue(IconGlyph.allCases.contains(type.iconGlyph), "Missing icon glyph for \(type.label)")
+        }
+    }
+
+    func testEveryGlyphIsAnAvailableSystemSymbol() {
+        for glyph in IconGlyph.allCases {
+            XCTAssertNotNil(
+                NSImage(systemSymbolName: glyph.rawValue, accessibilityDescription: nil),
+                "Missing SF Symbol: \(glyph.rawValue)"
+            )
+        }
+    }
+
+    func testFileIconsDoNotChangeWithDefaultApplication() {
+        let handler = AppCandidate(id: "org.example.Editor", name: "Editor", path: "/Applications/Editor.app")
+        for original in AppCatalog.fileTypes() {
+            var changed = original
+            changed.handler = handler
+            XCTAssertEqual(changed.iconGlyph, original.iconGlyph, "Icon changed for \(original.label)")
+        }
+    }
+
+    func testAudioAndVideoUseDistinctSystemSymbols() {
+        let media = AppCatalog.fileTypes().filter { $0.category == .media }
+        let videoExtensions: Set<String> = ["mp4", "mov", "mkv", "avi", "webm"]
+        for type in media {
+            XCTAssertEqual(type.iconGlyph, videoExtensions.contains(type.name) ? .video : .audio)
+        }
+    }
+}
+
+final class ExperimentalConsentAssistantTests: XCTestCase {
+    func testPermissionSettingsURLOpensPrivacyAccessibilityPane() {
+        XCTAssertEqual(ExperimentalConsentAssistant.permissionSettingsURL.scheme, "x-apple.systempreferences")
+        XCTAssertTrue(ExperimentalConsentAssistant.permissionSettingsURL.absoluteString.contains("Privacy_Accessibility"))
+    }
+
+    func testOnlyExactExtensionApplicationAndDefaultContextMatch() {
+        XCTAssertTrue(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "Change the default application for .bz2 files to Keka (com.aone.keka)?",
+            extension: "bz2",
+            applicationName: "Keka",
+            bundleID: "com.aone.keka"
+        ))
+        XCTAssertFalse(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "Change the default application for .zip files to Keka (com.aone.keka)?",
+            extension: "bz2",
+            applicationName: "Keka",
+            bundleID: "com.aone.keka"
+        ))
+        XCTAssertFalse(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "Open .bz2 with Archive Utility?",
+            extension: "bz2",
+            applicationName: "Keka",
+            bundleID: "com.aone.keka"
+        ))
+        XCTAssertTrue(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "要通过“RSCode”打开所有扩展名为“.c”的文稿，还是继续使用“Zed”？",
+            extension: "c",
+            applicationName: "RSCode",
+            bundleID: "com.example.rscode"
+        ))
+        XCTAssertFalse(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "要通过“RSCode”打开所有扩展名为“.c”的文稿，还是继续使用“Zed”？",
+            extension: "cpp",
+            applicationName: "RSCode",
+            bundleID: "com.example.rscode"
+        ))
+        XCTAssertFalse(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "要通过“RSCode”打开所有扩展名为“.cpp”的文稿，还是继续使用“Zed”？",
+            extension: "c",
+            applicationName: "RSCode",
+            bundleID: "com.example.rscode"
+        ))
+        XCTAssertTrue(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "要通过“图乐园”打开所有扩展名为“.psd”的文稿，还是继续使用“Pixelmator Pro”？",
+            buttonTitles: ["使用“图乐园”", "继续使用“Pixelmator Pro”"],
+            extension: "psd",
+            applicationName: "Image Playground",
+            bundleID: "com.apple.GenerativePlaygroundApp"
+        ))
+    }
+
+    func testAffirmativeActionAllowsLocalizedUseButtonButRejectsKeepCurrentButton() {
+        XCTAssertTrue(ExperimentalConsentAssistant.isAffirmativeButton("更改", applicationName: "RSCode"))
+        XCTAssertTrue(ExperimentalConsentAssistant.isAffirmativeButton("Change", applicationName: "RSCode"))
+        XCTAssertTrue(ExperimentalConsentAssistant.isAffirmativeButton("使用“RSCode”", applicationName: "RSCode"))
+        XCTAssertTrue(ExperimentalConsentAssistant.isAffirmativeButton("使用“Zed”", applicationName: "RSCode"))
+        XCTAssertFalse(ExperimentalConsentAssistant.isAffirmativeButton("Don't Change", applicationName: "RSCode"))
+        XCTAssertFalse(ExperimentalConsentAssistant.isAffirmativeButton("OK", applicationName: "RSCode"))
+        XCTAssertTrue(ExperimentalConsentAssistant.isAffirmativeButton("使用“图乐园”", applicationName: "Image Playground"))
+        XCTAssertFalse(ExperimentalConsentAssistant.isAffirmativeButton("继续使用“Pixelmator Pro”", applicationName: "Image Playground"))
+    }
+
+    func testLocalizedTargetNameRequiresExpectedChoicePair() {
+        XCTAssertFalse(ExperimentalConsentAssistant.matchesConfirmation(
+            text: "要通过“图乐园”打开所有扩展名为“.psd”的文稿，还是继续使用“Pixelmator Pro”？",
+            buttonTitles: ["使用“图乐园”"],
+            extension: "psd",
+            applicationName: "Image Playground",
+            bundleID: "com.apple.GenerativePlaygroundApp"
+        ))
+    }
+
+    func testOnlyModalOrDialogWindowsCanBeConsidered() {
+        XCTAssertTrue(ExperimentalConsentAssistant.isConfirmationWindow(role: "AXWindow", subrole: "AXStandardWindow", isModal: true))
+        XCTAssertTrue(ExperimentalConsentAssistant.isConfirmationWindow(role: "AXWindow", subrole: "AXDialog", isModal: false))
+        XCTAssertTrue(ExperimentalConsentAssistant.isConfirmationWindow(role: "AXSheet", subrole: "", isModal: false))
+        XCTAssertTrue(ExperimentalConsentAssistant.isConfirmationWindow(role: "AXDialog", subrole: "", isModal: false))
+        XCTAssertFalse(ExperimentalConsentAssistant.isConfirmationWindow(role: "AXWindow", subrole: "AXStandardWindow", isModal: false))
     }
 }

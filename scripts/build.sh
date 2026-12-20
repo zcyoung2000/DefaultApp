@@ -5,10 +5,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 app="$root/build/Default App.app"
 bin="$app/Contents/MacOS/DefaultApp"
 
+rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 swift build -c release --package-path "$root" >/dev/null
 cp "$root/.build/release/DefaultApp" "$bin"
+rm -rf "$app/Contents/Resources/DefaultApp_DefaultApp.bundle"
 rm -f "$app/Contents/Helpers/duti"
 
 # --- Info.plist ---
@@ -24,9 +26,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>local.henry.DefaultApp</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleExecutable</key>
     <string>DefaultApp</string>
     <key>CFBundlePackageType</key>
@@ -66,6 +68,6 @@ done
 
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign - "$app"
+codesign --force --sign "${CODESIGN_IDENTITY:--}" "$app"
 codesign --verify --deep --strict "$app"
 echo "Built: $app"

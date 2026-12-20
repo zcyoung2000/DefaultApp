@@ -47,12 +47,25 @@ struct SystemDefaultClient {
         return app
     }
 
-    func apply(_ handler: AppCandidate, to row: FileType) async throws -> AppCandidate {
+    func apply(_ handler: AppCandidate, to row: FileType, experimentalAutoConfirm: Bool = false) async throws -> AppCandidate {
         guard !handler.path.isEmpty, FileManager.default.fileExists(atPath: handler.path) else {
             throw SystemDefaultError.systemFailure(type: row.label, message: "所选应用不存在或已移除。")
         }
 
         let applicationURL = URL(fileURLWithPath: handler.path)
+        let confirmationWatcher: Task<Void, Never>?
+        if experimentalAutoConfirm && !row.isScheme && ExperimentalConsentAssistant.isTrusted {
+            confirmationWatcher = Task {
+                await ExperimentalConsentAssistant.watch(
+                    extension: row.fileExtension,
+                    applicationName: handler.name,
+                    bundleID: handler.id
+                )
+            }
+        } else {
+            confirmationWatcher = nil
+        }
+
         let error: Error? = await withCheckedContinuation { continuation in
             Task { @MainActor in
                 if row.isScheme {
@@ -70,6 +83,7 @@ struct SystemDefaultClient {
                 }
             }
         }
+        confirmationWatcher?.cancel()
         if let error {
             throw SystemDefaultError.systemFailure(type: row.label, message: error.localizedDescription)
         }

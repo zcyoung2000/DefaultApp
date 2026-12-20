@@ -82,7 +82,7 @@ import Foundation
         row.isScheme ? row.id : "uti:" + row.utiIdentifier
     }
 
-    func applyAll() async -> Result<Void, Error> {
+    func applyAll(experimentalAutoConfirm: Bool = false) async -> Result<Void, Error> {
         guard !isLoading, !isApplying else { return .failure(SystemDefaultError.loadInProgress) }
         isApplying = true
         onChange?()
@@ -96,7 +96,7 @@ import Foundation
                 guard appliedChanges.insert(changeKey(for: row)).inserted else { continue }
                 guard let handler = row.handler else { continue }
                 let actual = try await Task.detached(priority: .userInitiated) { [systemDefaults] in
-                    try await systemDefaults.apply(handler, to: row)
+                    try await systemDefaults.apply(handler, to: row, experimentalAutoConfirm: experimentalAutoConfirm)
                 }.value
                 if row.isScheme {
                     staged.remove(row.id)

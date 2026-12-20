@@ -1,23 +1,27 @@
 import SwiftUI
-import UniformTypeIdentifiers
+
+struct SymbolIconView: View {
+    let glyph: IconGlyph
+    var size: CGFloat = 18
+    var color: Color = .secondary
+
+    var body: some View {
+        Image(systemName: glyph.rawValue)
+            .symbolRenderingMode(.monochrome)
+            .symbolVariant(.none)
+            .font(.system(size: size, weight: .regular))
+            .foregroundStyle(color)
+            .frame(width: size + 4, height: size + 4)
+            .accessibilityHidden(true)
+    }
+}
 
 struct FileTypeIcon: View {
     let type: FileType
     var large = false
+
     var body: some View {
-        let size: CGFloat = large ? 32 : 22
-        Group {
-            if type.isScheme {
-                ZStack {
-                    RoundedRectangle(cornerRadius: large ? 8 : 5, style: .continuous).fill(Color.accentColor.opacity(0.12))
-                    Image(systemName: "link").font(.system(size: large ? 15 : 11.5, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
-                }
-            } else {
-                Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: type.name) ?? .data))
-                    .resizable().scaledToFit()
-            }
-        }.frame(width: size, height: size).accessibilityHidden(true)
+        SymbolIconView(glyph: type.iconGlyph, size: large ? 28 : 15)
     }
 }
 
@@ -82,7 +86,7 @@ struct FileTypeTableView: View {
         let choose = { if !viewModel.isLoading { viewModel.pickerRequest = type } }
         let name = HStack(spacing: 10) {
             FileTypeIcon(type: type)
-            Text(type.label).font(.body.weight(.semibold).monospaced()).foregroundStyle(.primary).lineLimit(1)
+            Text(type.label).font(.body).foregroundStyle(.primary).lineLimit(1)
         }
         let description = Text(type.displayName).font(.body).foregroundStyle(.secondary).lineLimit(1).help(type.displayName)
         return columns.layout(name, description, handlerButton(type, staged: staged, choose: choose))
@@ -109,10 +113,10 @@ struct FileTypeTableView: View {
                 }
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
             }
-        }.buttonStyle(.bordered).controlSize(.small).focusEffectDisabled().disabled(viewModel.isLoading)
+        }.buttonStyle(.plain).controlSize(.small).focusEffectDisabled().disabled(viewModel.isLoading)
             .help(viewModel.isLoading ? "正在读取当前默认应用" : "点击选择默认打开应用")
             .accessibilityLabel("\(type.label) 的默认打开应用").accessibilityValue(title)
-            .popover(isPresented: presented, attachmentAnchor: .rect(.bounds), arrowEdge: .leading) {
+            .popover(isPresented: presented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
                 if let request = viewModel.pickerRequest, request.id == type.id {
                     AppPickerView(type: request) { viewModel.appModel.stage(handler: $0, for: request) }.id(request.id)
                 }

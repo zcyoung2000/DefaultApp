@@ -13,10 +13,15 @@ struct MainDetailView: View {
         .navigationTitle(viewModel.selection.title)
         .searchable(text: $viewModel.query, placement: .toolbar, prompt: "扩展名、类型或应用")
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: viewModel.showSettings) { Image(systemName: "gearshape") }
+                    .focusEffectDisabled().help("设置").accessibilityLabel("设置")
+            }
             if model.pendingChangeCount > 0 {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("撤销", action: viewModel.discardChanges).focusEffectDisabled()
-                        .disabled(viewModel.isLoading).help("撤销所有尚未应用的更改")
+                    Button(action: viewModel.discardChanges) { Image(systemName: "arrow.uturn.backward") }
+                        .focusEffectDisabled().disabled(viewModel.isLoading)
+                        .help("撤销所有尚未应用的更改").accessibilityLabel("撤销")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button { Task { await viewModel.applyChanges() } } label: {

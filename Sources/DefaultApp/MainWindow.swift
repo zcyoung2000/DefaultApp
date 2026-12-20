@@ -3,6 +3,7 @@ import SwiftUI
 
 final class MainWindowController: NSWindowController {
     private let viewModel = MainViewModel(appModel: AppModel())
+    private var settingsWindowController: SettingsWindowController?
     private static let initialSize = NSSize(width: 1040, height: 680)
 
     init() {
@@ -19,6 +20,7 @@ final class MainWindowController: NSWindowController {
         window.minSize = NSSize(width: 820, height: 540)
         window.setContentSize(Self.initialSize)
         super.init(window: window)
+        viewModel.onShowSettings = { [weak self] in self?.showSettings() }
         window.contentViewController = NSHostingController(rootView: MainRootView(viewModel: viewModel))
     }
 
@@ -37,4 +39,12 @@ final class MainWindowController: NSWindowController {
     }
 
     func toggleSidebar() { viewModel.toggleSidebar() }
+
+    func showSettings() {
+        viewModel.refreshAccessibilityPermission()
+        if settingsWindowController == nil {
+            settingsWindowController = SettingsWindowController(viewModel: viewModel)
+        }
+        settingsWindowController?.show()
+    }
 }

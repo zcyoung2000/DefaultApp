@@ -12,6 +12,7 @@ dist/
 *.xcodeproj/
 *.xcworkspace/
 DerivedData/
+.idea/
 
 # Packaging
 *.dmg

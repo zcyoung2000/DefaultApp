@@ -72,10 +72,15 @@ struct AppPickerView: View {
     private enum Field { case search, list }
     @FocusState private var focus: Field?
 
+    private var popoverHeight: CGFloat {
+        if model.isLoading { return 250 }
+        guard !model.candidates.isEmpty else { return 245 }
+        return min(440, max(270, 118 + CGFloat(model.candidates.count) * 48))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
+            searchControls
             if model.isLoading {
                 VStack(spacing: 12) {
                     ProgressView().controlSize(.regular)
@@ -83,10 +88,9 @@ struct AppPickerView: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.candidates.isEmpty { emptyState }
             else { list }
-            Divider()
             footer
         }
-        .frame(width: 420, height: 440)
+        .frame(width: 420, height: popoverHeight)
         .onExitCommand(perform: model.cancel)
         .task {
             model.onSelect = { [onSelect, dismiss] candidate in
@@ -100,34 +104,22 @@ struct AppPickerView: View {
             model.loadCandidates(result.apps, recommendedIDs: result.recommendedIDs, for: generation)
         }
     }
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                FileTypeIcon(type: type, large: true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(type.pickerTitle).font(.headline).lineLimit(1)
-                    let identifier = type.isScheme ? "协议 \(type.name)://" : type.utiIdentifier
-                    Text("\(identifier) · 当前默认：\(type.handler?.name ?? "未设置")")
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+    private var searchControls: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                TextField("搜索应用名称或 Bundle ID", text: $model.query)
+                    .textFieldStyle(.roundedBorder).focused($focus, equals: .search)
+                if !model.query.isEmpty {
+                    Button { model.query = "" } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(.tertiary)
+                    }.buttonStyle(.plain).focusEffectDisabled().accessibilityLabel("清除搜索")
                 }
-                Spacer(minLength: 0)
             }
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    TextField("搜索应用名称或 Bundle ID", text: $model.query)
-                        .textFieldStyle(.roundedBorder).focused($focus, equals: .search)
-                    if !model.query.isEmpty {
-                        Button { model.query = "" } label: {
-                            Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(.tertiary)
-                        }.buttonStyle(.plain).focusEffectDisabled().accessibilityLabel("清除搜索")
-                    }
-                }
-                Picker("应用范围", selection: $model.showsAllApps) {
-                    Text("推荐应用").tag(false)
-                    Text("全部应用").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).focusEffectDisabled().fixedSize()
-            }
-        }.padding(EdgeInsets(top: 18, leading: 20, bottom: 14, trailing: 20))
+            Picker("应用范围", selection: $model.showsAllApps) {
+                Text("推荐应用").tag(false)
+                Text("全部应用").tag(true)
+            }.labelsHidden().pickerStyle(.segmented).focusEffectDisabled().fixedSize()
+        }.padding(EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20))
     }
     private var emptyState: some View {
         ContentUnavailableView {
@@ -180,8 +172,6 @@ struct AppPickerView: View {
     }
     private var footer: some View {
         HStack {
-            Text(model.isLoading ? "读取中…" : "共 \(model.candidates.count) 个应用 · 双击或按回车选择")
-                .font(.callout).foregroundStyle(.secondary)
             Spacer(minLength: 12)
             Button("取消", action: model.cancel).focusEffectDisabled().keyboardShortcut(.cancelAction)
             Button(model.selectedIsCurrent ? "完成" : "暂存更改", action: model.confirmSelection)

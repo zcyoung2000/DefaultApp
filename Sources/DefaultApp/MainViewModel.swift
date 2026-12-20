@@ -20,6 +20,11 @@ enum SidebarSelection: Hashable {
     @Published var pickerRequest: FileType?
     @Published private(set) var statusMessage = ""
     @Published var errorMessage: String?
+    @Published var experimentalAutoConfirmEnabled = UserDefaults.standard.bool(forKey: "experimentalAutoConfirmEnabled") {
+        didSet { UserDefaults.standard.set(experimentalAutoConfirmEnabled, forKey: "experimentalAutoConfirmEnabled") }
+    }
+    @Published private(set) var accessibilityPermissionGranted = ExperimentalConsentAssistant.isTrusted
+    var onShowSettings: (() -> Void)?
     var selection: SidebarSelection { sidebarSelection ?? .category(.all) }
     var isLoading: Bool { appModel.isLoading || appModel.isApplying }
     private let order: [Int]
@@ -79,6 +84,13 @@ enum SidebarSelection: Hashable {
         AppRegistry.invalidate()
         appModel.reload()
     }
+    func openPermissionSettings() {
+        ExperimentalConsentAssistant.requestPermission()
+    }
+    func showSettings() { onShowSettings?() }
+    func refreshAccessibilityPermission() {
+        accessibilityPermissionGranted = ExperimentalConsentAssistant.isTrusted
+    }
     func discardChanges() {
         appModel.discardStagedChanges()
         statusMessage = ""
@@ -86,7 +98,7 @@ enum SidebarSelection: Hashable {
     func applyChanges() async {
         guard !isLoading, appModel.pendingChangeCount > 0 else { return }
         statusMessage = ""
-        switch await appModel.applyAll() {
+        switch await appModel.applyAll(experimentalAutoConfirm: experimentalAutoConfirmEnabled && accessibilityPermissionGranted) {
         case .success:
             statusMessage = "更改已应用到系统默认应用"
             Task { [weak self, statusMessage] in

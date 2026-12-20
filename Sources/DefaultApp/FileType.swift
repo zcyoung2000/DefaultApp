@@ -10,18 +10,31 @@ struct AppCandidate: Identifiable, Hashable {
     }
 }
 
+enum IconGlyph: String, CaseIterable, Identifiable {
+    case grid = "square.grid.2x2"
+    case document = "doc.text"
+    case image = "photo"
+    case audio = "waveform"
+    case video = "play.rectangle"
+    case code = "chevron.left.forwardslash.chevron.right"
+    case archive = "archivebox"
+    case link = "link"
+
+    var id: String { rawValue }
+}
+
 struct FileType: Identifiable, Hashable {
     enum Category: String, CaseIterable, Identifiable {
         case all = "全部类型", document = "文档", image = "图片", media = "音视频", code = "开发文件", archive = "压缩包"
         var id: String { rawValue }
-        var symbolName: String {
+        var iconGlyph: IconGlyph {
             switch self {
-            case .all: "square.grid.2x2.fill"
-            case .document: "doc.text.fill"
-            case .image: "photo.fill"
-            case .media: "music.note"
-            case .code: "chevron.left.forwardslash.chevron.right"
-            case .archive: "shippingbox.fill"
+            case .all: .grid
+            case .document: .document
+            case .image: .image
+            case .media: .audio
+            case .code: .code
+            case .archive: .archive
             }
         }
     }
@@ -32,7 +45,12 @@ struct FileType: Identifiable, Hashable {
     var isScheme: Bool { category == .all }
     var id: String { isScheme ? "scheme:" + name : name }
     var fileExtension: String { name }
-    var label: String { isScheme ? name : "." + name }
+    var label: String { name }
     var displayName: String { isScheme ? "链接协议" : typeName.prefix(1).uppercased() + typeName.dropFirst() }
     var pickerTitle: String { "为 \(label) \(isScheme ? "链接" : "文件")选择默认应用" }
+    var iconGlyph: IconGlyph {
+        if isScheme { return .link }
+        if category == .media && ["mp4", "mov", "mkv", "avi", "webm"].contains(name) { return .video }
+        return category.iconGlyph
+    }
 }

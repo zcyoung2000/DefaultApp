@@ -14,6 +14,7 @@ struct MainRootView: View {
         } message: { Text(viewModel.errorMessage ?? "") }
         .onAppear(perform: viewModel.start)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            viewModel.refreshAccessibilityPermission()
             Task.detached { AppRegistry.invalidate() }
         }
     }

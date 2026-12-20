@@ -21,11 +21,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     @objc private func toggleSidebar(_ sender: Any?) { windowController?.toggleSidebar() }
+    @objc private func showSettings(_ sender: Any?) { windowController?.showSettings() }
 
     private func installMainMenu() {
         let main = NSMenu()
         let app = main.submenu("默认应用")
         app.addItem(withTitle: "关于默认应用", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        let settings = app.addItem(withTitle: "设置…", action: #selector(showSettings(_:)), keyEquivalent: ",")
+        settings.keyEquivalentModifierMask = [.command]
+        settings.target = self
         app.addItem(.separator())
         NSApp.servicesMenu = app.submenu("服务")
         app.addItem(.separator())
