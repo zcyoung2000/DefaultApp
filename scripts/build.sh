@@ -26,9 +26,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>local.henry.DefaultApp</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
+    <string>1.1.1</string>
     <key>CFBundleExecutable</key>
     <string>DefaultApp</string>
     <key>CFBundlePackageType</key>
