@@ -70,6 +70,21 @@ final class AppPickerModelTests: XCTestCase {
         XCTAssertEqual(model.selection, app.id)
         XCTAssertTrue(model.selectedIsCurrent)
     }
+
+    func testKeyboardSelectionMovesAndClampsToCandidateBounds() {
+        let first = AppCandidate(id: "org.example.First", name: "First", path: "")
+        let second = AppCandidate(id: "org.example.Second", name: "Second", path: "")
+        let model = AppPickerModel()
+        let request = model.beginPresentation(currentID: nil)
+        model.loadCandidates([first, second], recommendedIDs: [first.id, second.id], for: request)
+
+        model.moveSelection(by: -1)
+        XCTAssertEqual(model.selection, first.id)
+        model.moveSelection(by: 1)
+        XCTAssertEqual(model.selection, second.id)
+        model.moveSelection(by: 1)
+        XCTAssertEqual(model.selection, second.id)
+    }
 }
 
 @MainActor

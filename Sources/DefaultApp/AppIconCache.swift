@@ -4,14 +4,14 @@ import AppKit
 actor AppIconCache {
     static let shared = AppIconCache()
     private static let loaderQueue = DispatchQueue(label: "DefaultApp.picker-icons", qos: .userInitiated)
-    private static let pixelSize = 48
+    private static let pixelSize = 128
 
     private let cache = NSCache<NSString, CGImage>()
     private var inFlight: [String: Task<CGImage?, Never>] = [:]
 
     init() {
         cache.countLimit = 512
-        cache.totalCostLimit = 16 * 1024 * 1024
+        cache.totalCostLimit = 32 * 1024 * 1024
     }
 
     func image(for path: String) async -> CGImage? {
@@ -37,12 +37,16 @@ actor AppIconCache {
 
     private static func loadImage(at path: String) -> CGImage? {
         let icon = NSWorkspace.shared.icon(forFile: path)
-        var proposedRect = CGRect(x: 0, y: 0, width: pixelSize, height: pixelSize)
-        guard let source = icon.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil),
+        var proposedRect = CGRect(x: 0, y: 0, width: pixelSize / 2, height: pixelSize / 2)
+        let transform = NSAffineTransform()
+        transform.scale(by: 2)
+        let hints: [NSImageRep.HintKey: Any] = [.ctm: transform]
+        guard let source = icon.cgImage(forProposedRect: &proposedRect, context: nil, hints: hints),
+              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(
                 data: nil, width: pixelSize, height: pixelSize,
                 bitsPerComponent: 8, bytesPerRow: pixelSize * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
+                space: colorSpace,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
               ) else { return nil }
         context.interpolationQuality = .high

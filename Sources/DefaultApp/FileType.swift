@@ -11,13 +11,13 @@ struct AppCandidate: Identifiable, Hashable {
 }
 
 enum IconGlyph: String, CaseIterable, Identifiable {
-    case grid = "square.grid.2x2"
-    case document = "doc.text"
-    case image = "photo"
+    case grid = "square.grid.2x2.fill"
+    case document = "doc.text.fill"
+    case image = "photo.fill"
     case audio = "waveform"
-    case video = "play.rectangle"
+    case video = "play.rectangle.fill"
     case code = "chevron.left.forwardslash.chevron.right"
-    case archive = "archivebox"
+    case archive = "archivebox.fill"
     case link = "link"
 
     var id: String { rawValue }
@@ -46,7 +46,21 @@ struct FileType: Identifiable, Hashable {
     var id: String { isScheme ? "scheme:" + name : name }
     var fileExtension: String { name }
     var label: String { name }
-    var displayName: String { isScheme ? "链接协议" : typeName.prefix(1).uppercased() + typeName.dropFirst() }
+    var displayName: String {
+        if isScheme {
+            return switch name.lowercased() {
+            case "http": "网页链接协议"
+            case "https": "加密网页链接协议"
+            case "mailto": "电子邮件协议"
+            case "ssh": "安全终端连接协议"
+            case "ftp": "文件传输协议"
+            case "sftp": "加密文件传输协议"
+            case "magnet": "磁力链接协议"
+            default: "链接协议"
+            }
+        }
+        return typeName.prefix(1).uppercased() + typeName.dropFirst()
+    }
     var pickerTitle: String { "为 \(label) \(isScheme ? "链接" : "文件")选择默认应用" }
     var iconGlyph: IconGlyph {
         if isScheme { return .link }
